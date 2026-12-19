@@ -1,0 +1,2925 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D Studio | Multi-Select + 4K Color + Per-Face UV Atlas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #0a0a0f;
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    color: #e8e8f0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+  *:focus, *:focus-visible, *::-moz-focus-inner {
+    outline: none !important; box-shadow: none !important; border-color: inherit !important;
+  }
+  ::selection { background: transparent; }
+  canvas { display: block; -webkit-tap-highlight-color: transparent; }
+  button { font-family: inherit; color: inherit; }
+  input[type=range]:focus { outline: none !important; }
+
+  #canvasWrap { position: fixed; inset: 0; }
+
+  #ioWrap {
+    position: fixed; top: 16px; left: 16px; z-index: 90;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  }
+  #ioRow { display: flex; align-items: center; gap: 10px; }
+
+  .top-btn {
+    width: 110px; height: 48px;
+    border: 1px solid #ffffff18; border-radius: 13px;
+    background: linear-gradient(145deg, #303030, #1c1c1c);
+    box-shadow: 0 4px 12px #0007, inset 0 1px 2px #ffffff20;
+    display: flex; align-items: center; justify-content: center;
+    color: #eee; cursor: pointer; transition: .2s ease;
+    -webkit-tap-highlight-color: transparent; padding: 0;
+  }
+  .top-btn svg {
+    width: 23px; height: 23px; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .top-btn:active:not(:disabled) { transform: scale(.94); }
+  .top-btn:hover:not(:disabled) { border-color: #ffffff40; color: #fff; }
+  .top-btn.open {
+    color: #6ea8ff; border-color: #6ea8ff88;
+    background: linear-gradient(145deg, #1e2a44, #141c30);
+    box-shadow: 0 4px 12px #0007, 0 0 18px rgba(110,168,255,.4);
+  }
+  .top-btn:disabled { opacity: .35; cursor: not-allowed; box-shadow: none; filter: grayscale(.4); }
+
+  .density-btn { width: 48px; height: 48px; }
+  .density-btn svg { width: 24px; height: 24px; }
+
+  #ioPop {
+    width: 240px; padding: 12px;
+    background: rgba(16,16,24,.96);
+    border: 1px solid rgba(120,140,255,.3); border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.85);
+    backdrop-filter: blur(20px);
+    display: flex; flex-direction: column; gap: 8px;
+    transform-origin: top left;
+    transform: scale(.9); opacity: 0; pointer-events: none;
+    transition: .22s cubic-bezier(.34,1.56,.64,1);
+  }
+  #ioPop.open { transform: scale(1); opacity: 1; pointer-events: auto; }
+  #ioPop .ioOpt {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 10px 8px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.08);
+    background: rgba(255,255,255,.04);
+    color: #cdd2e6; font-size: .74rem; font-weight: 600;
+    cursor: pointer; transition: .18s; text-align: center;
+    -webkit-tap-highlight-color: transparent; line-height: 1.2;
+  }
+  #ioPop .ioOpt:hover { background: rgba(110,168,255,.14); border-color: rgba(110,168,255,.5); color: #fff; }
+  #ioPop .ioOpt svg { width: 26px; height: 26px; fill: none; stroke: currentColor;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  #ioPop .ioOpt.import { color: #4be08c; }
+  #ioPop .ioOpt.import:hover { background: rgba(75,224,140,.14); border-color: rgba(75,224,140,.5); }
+  /* خروجی‌ها قفل شده‌اند */
+  #ioPop .ioOpt.export {
+    color: #8b93b8 !important;
+    opacity: .55;
+    cursor: not-allowed;
+  }
+  #ioPop .ioOpt.export:hover {
+    background: rgba(255,255,255,.04) !important;
+    border-color: rgba(255,255,255,.08) !important;
+    color: #8b93b8 !important;
+  }
+
+  #dockWrap {
+    position: fixed; top: 50%; right: 14px; transform: translateY(-50%); z-index: 50;
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    touch-action: pan-y;
+  }
+  #menuToggle {
+    width: 46px; height: 46px; border-radius: 14px;
+    border: 1px solid rgba(120,140,255,.35);
+    background: rgba(16,16,24,.85);
+    backdrop-filter: blur(16px); color: #e8e8f0;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 8px 30px rgba(0,0,0,.6), 0 0 20px rgba(110,168,255,.15);
+    transition: transform .25s cubic-bezier(.34,1.56,.64,1),
+                background .2s, border-color .2s, box-shadow .2s;
+    -webkit-tap-highlight-color: transparent; padding: 0; flex-shrink: 0;
+  }
+  #menuToggle:hover {
+    background: rgba(110,168,255,.18); border-color: #6ea8ff;
+    box-shadow: 0 8px 30px rgba(0,0,0,.6), 0 0 26px rgba(110,168,255,.5);
+    transform: scale(1.06);
+  }
+  #menuToggle:active { transform: scale(.95); }
+  #menuToggle svg { width: 22px; height: 22px; transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+  #menuToggle.collapsed svg { transform: rotate(180deg); }
+  #menuToggle.collapsed {
+    background: linear-gradient(145deg,#2b6cff,#5b8cff);
+    border-color: #7aa8ff;
+    box-shadow: 0 8px 30px rgba(0,0,0,.6), 0 0 26px rgba(90,140,255,.65);
+  }
+
+  #dock {
+    display: flex; flex-direction: column; gap: 10px; align-items: center;
+    background: rgba(16,16,24,.85);
+    border: 1px solid rgba(120,140,255,.22);
+    backdrop-filter: blur(16px);
+    padding: 12px 10px; border-radius: 22px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.7);
+    max-height: calc(100vh - 160px);
+    overflow-y: auto; overflow-x: visible;
+    scrollbar-width: none;
+    transform-origin: top center;
+    transition: max-height .4s cubic-bezier(.34,1.56,.64,1),
+                padding .4s ease, opacity .3s ease, border-width .3s ease;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+  #dock::-webkit-scrollbar { display: none; }
+  #dock.collapsed {
+    max-height: 0; padding-top: 0; padding-bottom: 0;
+    opacity: 0; border-width: 0; pointer-events: none;
+  }
+
+  .tool-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .tool-label {
+    font-size: .58rem; color: #8b93b8; font-weight: 600;
+    letter-spacing: .2px; white-space: nowrap; line-height: 1;
+  }
+  .tool-wrap.active .tool-label { color: #6ea8ff; }
+
+  .tool {
+    width: 46px; height: 46px; border-radius: 14px;
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.08);
+    color: #cdd2e6;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: .18s ease;
+    position: relative; flex-shrink: 0; padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tool:hover { background: rgba(110,168,255,.14); border-color: rgba(110,168,255,.5); color: #fff; }
+  .tool.active {
+    background: linear-gradient(145deg,#2b6cff,#5b8cff);
+    color: #fff; border-color: #7aa8ff;
+    box-shadow: 0 0 18px rgba(90,140,255,.55), inset 0 0 12px rgba(255,255,255,.12);
+  }
+  .tool svg { width: 22px; height: 22px; }
+
+  #btnEraserMesh.active { background: linear-gradient(145deg,#ff6b3b,#ff9b5b); border-color: #ffb07a; box-shadow: 0 0 18px rgba(255,140,80,.6), inset 0 0 12px rgba(255,255,255,.12); }
+  #btnPull.active { background: linear-gradient(145deg,#0f9d8a,#22d3c5); border-color: #5eead4; box-shadow: 0 0 18px rgba(34,211,197,.6), inset 0 0 12px rgba(255,255,255,.12); }
+  #btnXRay.active { background: linear-gradient(145deg,#8c5bff,#b18cff); border-color: #c9a8ff; box-shadow: 0 0 18px rgba(177,140,255,.6), inset 0 0 12px rgba(255,255,255,.12); }
+
+  .sep-h { width: 30px; height: 1px; background: rgba(255,255,255,.1); margin: 2px 0; }
+
+  #colorBtn {
+    width: 46px; height: 46px; border-radius: 14px;
+    border: 2px solid rgba(255,255,255,.18);
+    cursor: pointer; position: relative;
+    background: conic-gradient(from 0deg,
+      #ff3b3b, #ffb03b, #ffee3b, #6bff3b, #3bffd1,
+      #3b8cff, #8c3bff, #ff3bd1, #ff3b3b);
+    box-shadow: inset 0 0 12px rgba(0,0,0,.6), 0 0 14px rgba(110,168,255,.25);
+    transition: .18s; flex-shrink: 0; padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #colorBtn:hover { transform: scale(1.05); border-color: #fff; }
+  #colorBtn::after {
+    content: ''; position: absolute; inset: 8px; border-radius: 50%;
+    background: var(--picked, #ff6b6b);
+    border: 2px solid rgba(255,255,255,.85);
+    box-shadow: 0 0 12px var(--picked, #ff6b6b), inset 0 0 6px rgba(0,0,0,.4);
+  }
+
+  #btnDeleteObj {
+    background: linear-gradient(145deg,#a01f1f,#e74c3c);
+    border-color: #ff7a6b; color: #fff;
+    box-shadow: 0 0 14px rgba(255,100,80,.35);
+  }
+  #btnDeleteObj:hover { background: linear-gradient(145deg,#c02626,#ff5a4a); box-shadow: 0 0 20px rgba(255,100,80,.6); }
+  #btnDeleteObj:disabled { opacity: .3; cursor: not-allowed; box-shadow: none; }
+
+  #btnUndo, #btnRedo { background: linear-gradient(145deg,#5c4aff,#7c6aff); border-color: #8c7aff; color: #fff; }
+  #btnUndo:hover:not(:disabled), #btnRedo:hover:not(:disabled) { background: linear-gradient(145deg,#7060ff,#8c80ff); box-shadow: 0 0 18px rgba(124,106,255,.5); }
+  #btnUndo:disabled, #btnRedo:disabled {
+    opacity: .3; cursor: not-allowed;
+    background: rgba(255,255,255,.05);
+    border-color: rgba(255,255,255,.08);
+    color: #8b93b8; box-shadow: none;
+  }
+
+  #objCount { font-size: .62rem; color: #8b93b8; font-weight: 600; text-align: center; line-height: 1.1; padding: 2px 0; letter-spacing: .3px; }
+  #objCount b { color: #6ea8ff; font-size: .78rem; }
+
+  #sliderPanel {
+    position: fixed; top: 50%; right: 74px; transform: translateY(-50%);
+    display: flex; flex-direction: row; gap: 8px; padding: 10px 6px;
+    background: rgba(16,16,24,.92);
+    border: 1px solid rgba(120,140,255,.25); border-radius: 18px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.7);
+    backdrop-filter: blur(16px);
+    z-index: 49; touch-action: none;
+  }
+  #sliderPanel.hidden { display: none; }
+
+  .sliderBox {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 6px 4px; color: #98a0c0; font-size: .68rem;
+    width: 46px; touch-action: none;
+  }
+  .sliderBox span { font-weight: 600; letter-spacing: .3px; white-space: nowrap; }
+  .sliderBox.disabled { opacity: .3; pointer-events: none; }
+
+  input[type=range].vslider {
+    -webkit-appearance: none; appearance: none;
+    width: 100px; height: 4px; border-radius: 4px;
+    background: rgba(255,255,255,.14);
+    outline: none; transform: rotate(-90deg);
+    margin: 48px -27px; touch-action: none;
+  }
+  input[type=range].vslider::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: #6ea8ff; cursor: pointer;
+    box-shadow: 0 0 10px rgba(110,168,255,.8); border: 2px solid #0a0a0f;
+  }
+  input[type=range].vslider::-moz-range-thumb {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #6ea8ff; cursor: pointer; border: 2px solid #0a0a0f;
+  }
+
+  #colorPop {
+    position: fixed; top: 50%; right: 90px;
+    transform: translateY(-50%) scale(.92);
+    width: 320px; padding: 18px;
+    background: rgba(16,16,24,.96);
+    border: 1px solid rgba(120,140,255,.3); border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.85);
+    backdrop-filter: blur(20px);
+    opacity: 0; pointer-events: none;
+    transition: .22s cubic-bezier(.34,1.56,.64,1);
+    z-index: 80;
+  }
+  #colorPop.open { opacity: 1; pointer-events: auto; transform: translateY(-50%) scale(1); }
+  #colorPop h4 { font-size: .8rem; color: #8b93b8; font-weight: 500; margin-bottom: 10px; letter-spacing: .5px; }
+  #wheelWrap { position: relative; width: 280px; height: 280px; margin: 0 auto; }
+  #wheel { width: 100%; height: 100%; cursor: crosshair; display: block; }
+  #wheelCursor {
+    position: absolute; width: 18px; height: 18px; border-radius: 50%;
+    border: 3px solid #fff; pointer-events: none;
+    transform: translate(-50%,-50%);
+    box-shadow: 0 0 12px rgba(0,0,0,.9), inset 0 0 4px rgba(0,0,0,.6);
+    left: 50%; top: 50%;
+  }
+  #lightSlider { width: 100%; margin-top: 14px; }
+  #colorHex { text-align: center; margin-top: 10px; font-family: monospace; font-size: .85rem; color: #6ea8ff; letter-spacing: 1px; }
+
+  #shapePop {
+    position: fixed; top: 50%; right: 90px;
+    transform: translateY(-50%) scale(.92);
+    display: grid; grid-template-columns: repeat(3,1fr); gap: 8px;
+    padding: 14px;
+    background: rgba(16,16,24,.96);
+    border: 1px solid rgba(120,140,255,.3); border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.85);
+    backdrop-filter: blur(20px);
+    opacity: 0; pointer-events: none;
+    transition: .22s cubic-bezier(.34,1.56,.64,1);
+    z-index: 80;
+  }
+  #shapePop.open { opacity: 1; pointer-events: auto; transform: translateY(-50%) scale(1); }
+  .shapeOpt {
+    width: 54px; height: 54px; border-radius: 14px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.1);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: .18s; padding: 0; -webkit-tap-highlight-color: transparent;
+  }
+  .shapeOpt:hover { background: rgba(110,168,255,.16); border-color: #6ea8ff; }
+  .shapeOpt.active { background: rgba(110,168,255,.28); border-color: #6ea8ff; box-shadow: 0 0 16px rgba(110,168,255,.5); }
+  .shapeOpt svg { width: 30px; height: 30px; }
+
+  #densityModal {
+    position: fixed; inset: 0;
+    background: rgba(10,10,15,.88); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 300; padding: 20px;
+  }
+  #densityModal.active { display: flex; }
+  #densityModal .panel {
+    background: rgba(16,16,24,.98);
+    border: 1px solid rgba(177,140,255,.4);
+    border-radius: 24px; padding: 28px;
+    width: 100%; max-width: 420px;
+    box-shadow: 0 20px 80px rgba(0,0,0,.9), 0 0 40px rgba(177,140,255,.15);
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  #densityModal h3 { font-size: 1rem; color: #e8e8f0; font-weight: 600; text-align: center; }
+  #densityModal .desc { text-align: center; font-size: .78rem; color: #8b93b8; line-height: 1.5; }
+  #densityModal .valRow { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; color: #aab0d0; font-weight: 500; }
+  #densityModal .valRow b { color: #b18cff; font-size: .95rem; font-family: monospace; }
+  input[type=range]#densitySlider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 6px; background: linear-gradient(90deg, #3a2a5a, #b18cff); outline: none; }
+  input[type=range]#densitySlider::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #b18cff; cursor: pointer; box-shadow: 0 0 12px rgba(177,140,255,.9); border: 2px solid #0a0a0f; }
+  input[type=range]#densitySlider::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #b18cff; cursor: pointer; border: 2px solid #0a0a0f; }
+  #densityModal .stats { display: flex; gap: 10px; justify-content: center; font-size: .72rem; color: #8b93b8; }
+  #densityModal .stats span b { color: #b18cff; }
+  #densityModal .actions { display: flex; gap: 10px; margin-top: 4px; }
+  #densityModal button { flex: 1; padding: 12px; border-radius: 12px; border: none; cursor: pointer; font-size: .85rem; font-weight: 600; transition: .18s; }
+  #densityModal #btnDensityApply { background: linear-gradient(145deg,#7c5bff,#b18cff); color: #fff; box-shadow: 0 0 14px rgba(177,140,255,.4); }
+  #densityModal #btnDensityApply:hover { background: linear-gradient(145deg,#8c6bff,#c19cff); }
+  #densityModal #btnDensityCancel { background: rgba(255,255,255,.08); color: #cdd2e6; }
+  #densityModal #btnDensityCancel:hover { background: rgba(255,255,255,.14); }
+
+  #importModal {
+    position: fixed; inset: 0;
+    background: rgba(10,10,15,.88); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 300; padding: 20px;
+  }
+  #importModal.active { display: flex; }
+  #importModal .panel {
+    background: rgba(16,16,24,.98);
+    border: 1px solid rgba(120,140,255,.35);
+    border-radius: 24px; padding: 28px;
+    width: 100%; max-width: 440px;
+    box-shadow: 0 20px 80px rgba(0,0,0,.9);
+    display: flex; flex-direction: column; gap: 14px;
+    max-height: 90vh; overflow-y: auto;
+  }
+  #importModal h3 { font-size: 1rem; color: #e8e8f0; font-weight: 600; text-align: center; margin-bottom: 4px; }
+  #importModal .desc { text-align: center; font-size: .78rem; color: #8b93b8; margin-bottom: 4px; }
+  #importModal .fileRow { display: flex; flex-direction: column; gap: 6px; }
+  #importModal .fileLabel { font-size: .8rem; color: #aab0d0; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  #importModal .fileLabel .ext { background: rgba(75,224,140,.18); color: #4be08c; padding: 2px 8px; border-radius: 6px; font-size: .68rem; font-weight: 700; letter-spacing: .5px; }
+  #importModal .fileInput {
+    background: rgba(255,255,255,.05);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px; padding: 10px 12px;
+    color: #cdd2e6; font-size: .8rem; width: 100%;
+    cursor: pointer; transition: .18s;
+  }
+  #importModal .fileInput:hover { background: rgba(110,168,255,.1); border-color: rgba(110,168,255,.5); }
+  #importModal .fileInput.hasFile { border-color: rgba(75,224,140,.6); background: rgba(75,224,140,.08); }
+  #importModal .fileInput::-webkit-file-upload-button { background: rgba(110,168,255,.2); border: none; color: #fff; padding: 6px 12px; border-radius: 8px; margin-inline-end: 10px; cursor: pointer; font-family: inherit; font-size: .78rem; }
+  #importModal .fileInput::file-selector-button { background: rgba(110,168,255,.2); border: none; color: #fff; padding: 6px 12px; border-radius: 8px; margin-inline-end: 10px; cursor: pointer; font-family: inherit; font-size: .78rem; }
+  #importModal .actions { display: flex; gap: 10px; margin-top: 8px; }
+  #importModal button { flex: 1; padding: 12px; border-radius: 12px; border: none; cursor: pointer; font-size: .85rem; font-weight: 600; transition: .18s; }
+  #importModal #btnImportLoad { background: linear-gradient(145deg,#1a8a5c,#2ecc71); color: #fff; box-shadow: 0 0 14px rgba(75,224,140,.4); }
+  #importModal #btnImportLoad:hover:not(:disabled) { background: linear-gradient(145deg,#1faa70,#3ddd85); }
+  #importModal #btnImportLoad:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
+  #importModal #btnImportCancel { background: rgba(255,255,255,.08); color: #cdd2e6; }
+  #importModal #btnImportCancel:hover { background: rgba(255,255,255,.14); }
+
+#importStatus {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  background: rgba(16,16,24,.96);
+  border: 1px solid rgba(75,224,140,.5);
+  border-radius: 12px; padding: 12px 18px;
+  color: #4be08c; font-size: .82rem; line-height: 1.45;
+  z-index: 350; opacity: 0; pointer-events: none;
+  transition: opacity .3s;
+  width: max-content;
+  max-width: min(92vw, 520px);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-shadow: 0 10px 40px rgba(0,0,0,.7);
+}
+#importStatus.show { opacity: 1; }
+#importStatus.error { border-color: rgba(255,100,100,.5); color: #ff6b6b; }
+
+@media (max-width: 780px) {
+  #importStatus {
+    top: 10px;
+    font-size: .76rem;
+    padding: 10px 14px;
+    max-width: 94vw;
+  }
+}
+
+  #multiBadge {
+    position: fixed; top: 76px; left: 16px; z-index: 95;
+    padding: 6px 12px;
+    background: rgba(110,168,255,.18);
+    border: 1px solid rgba(110,168,255,.5);
+    border-radius: 10px;
+    color: #6ea8ff; font-size: .72rem; font-weight: 600;
+    letter-spacing: .3px;
+    opacity: 0; pointer-events: none; transition: opacity .25s;
+  }
+  #multiBadge.show { opacity: 1; }
+
+  @media (max-width: 780px) {
+    #ioWrap { top: 10px; left: 10px; }
+    .top-btn { width: 92px; height: 42px; border-radius: 11px; }
+    .top-btn svg { width: 20px; height: 20px; }
+    .density-btn { width: 42px; height: 42px; border-radius: 11px; }
+    .density-btn svg { width: 20px; height: 20px; }
+    #ioPop { width: 210px; padding: 10px; }
+    #ioPop .ioOpt { font-size: .68rem; padding: 8px 6px; }
+    #ioPop .ioOpt svg { width: 22px; height: 22px; }
+    #dockWrap { right: 8px; gap: 8px; }
+    #dock { padding: 8px 6px; gap: 6px; }
+    #menuToggle { width: 40px; height: 40px; border-radius: 12px; }
+    #menuToggle svg { width: 18px; height: 18px; }
+    .tool { width: 40px; height: 40px; border-radius: 12px; }
+    .tool svg { width: 18px; height: 18px; }
+    #colorBtn { width: 40px; height: 40px; border-radius: 12px; }
+    .tool-label { font-size: .52rem; }
+    #sliderPanel { right: 66px; padding: 8px 4px; gap: 4px; }
+    .sliderBox { width: 40px; }
+    input[type=range].vslider { width: 80px; margin: 40px -23px; }
+    #colorPop, #shapePop { right: 74px; }
+    #colorPop { width: 290px; }
+    #wheelWrap { width: 250px; height: 250px; }
+    #multiBadge { top: 62px; left: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvasWrap"></div>
+
+<div id="ioWrap">
+  <div id="ioRow">
+    <button class="top-btn save-btn" id="ioBtn" aria-label="Tools">
+      <svg viewBox="0 0 24 24">
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>
+        <path d="M17 21v-8H7v8"/>
+        <path d="M7 3v5h8"/>
+      </svg>
+    </button>
+    <button class="top-btn density-btn" id="ioDensity" title="Mesh Density (select a shape first)" aria-label="Density" disabled>
+      <svg viewBox="0 0 24 24">
+        <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/>
+        <path d="M3 7l9 5 9-5"/>
+        <path d="M12 12v10"/>
+        <path d="M7 9.5 17 14.5"/>
+        <path d="M17 9.5 7 14.5"/>
+      </svg>
+    </button>
+  </div>
+
+  <div id="ioPop">
+    <button type="button" class="ioOpt import" id="ioImport">
+      <svg viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      Import
+    </button>
+    <button type="button" class="ioOpt export" id="ioExportOBJ">
+      <svg viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/>
+        <line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Export OBJ
+    </button>
+    <button type="button" class="ioOpt export" id="ioExportMTL">
+      <svg viewBox="0 0 24 24">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+        <polyline points="14 2 14 8 20 8"/>
+        <line x1="8" y1="13" x2="16" y2="13"/>
+        <line x1="8" y1="17" x2="16" y2="17"/>
+      </svg>
+      Export MTL
+    </button>
+    <button type="button" class="ioOpt export" id="ioExportSTL">
+      <svg viewBox="0 0 24 24">
+        <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/>
+        <path d="M3 7l9 5 9-5"/>
+        <path d="M12 12v10"/>
+      </svg>
+      Export STL
+    </button>
+  </div>
+</div>
+
+<div id="multiBadge">0 selected</div>
+
+<div id="dockWrap">
+  <button type="button" id="menuToggle" title="Toggle Tools Menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="6 9 12 15 18 9"/>
+    </svg>
+  </button>
+
+  <div id="dock">
+    <div class="tool-wrap" data-tool="brush">
+      <button type="button" class="tool" id="btnBrush">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/>
+          <path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/>
+          <path d="M14.5 17.5 4.5 15"/>
+        </svg>
+      </button>
+      <span class="tool-label">Brush</span>
+    </div>
+
+    <div class="tool-wrap" data-tool="eraserColor">
+      <button type="button" class="tool" id="btnEraserColor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/>
+          <path d="M22 21H7"/>
+          <path d="m5 11 9 9"/>
+        </svg>
+      </button>
+      <span class="tool-label">Eraser</span>
+    </div>
+
+    <div class="tool-wrap" data-tool="eraserMesh">
+      <button type="button" class="tool" id="btnEraserMesh">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+          <line x1="10" y1="11" x2="10" y2="17"/>
+          <line x1="14" y1="11" x2="14" y2="17"/>
+        </svg>
+      </button>
+      <span class="tool-label">Mesh Eraser</span>
+    </div>
+
+    <div class="tool-wrap" data-tool="pull">
+      <button type="button" class="tool" id="btnPull">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h7"/>
+          <path d="m7 8 4 4-4 4"/>
+          <path d="M14 7c2 1.5 3.2 3.4 3.5 5.5"/>
+          <path d="M14 17c2-1.5 3.2-3.4 3.5-5.5"/>
+        </svg>
+      </button>
+      <span class="tool-label">Pull</span>
+    </div>
+
+    <div class="tool-wrap" data-tool="shadow">
+      <button type="button" class="tool" id="btnShadow">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M12 3a9 9 0 0 0 0 18" fill="currentColor" fill-opacity=".5"/>
+        </svg>
+      </button>
+      <span class="tool-label">Shadow</span>
+    </div>
+
+    <div class="tool-wrap" data-tool="xray">
+      <button type="button" class="tool" id="btnXRay">
+        <svg xmlns="http://www.w3.org/2000/svg"
+             viewBox="0 0 24 24" width="32" height="32"
+             fill="none" stroke="currentColor"
+             stroke-width="1.8" stroke-linecap="round"
+             stroke-linejoin="round">
+          <path d="M6 4h3l2 6h2l2-6h3l3 13a2.5 2.5 0 0 1-4.8 1L12 12l-4.2 6a2.5 2.5 0 0 1-4.8-1L6 4Z"/>
+          <circle cx="6" cy="16" r="2.2"/>
+          <circle cx="18" cy="16" r="2.2"/>
+          <path d="M9 10h6"/>
+        </svg>
+      </button>
+      <span class="tool-label">X-Ray</span>
+    </div>
+
+    <div class="sep-h"></div>
+
+    <div class="tool-wrap" data-tool="color">
+      <button type="button" id="colorBtn" title="Color Picker"></button>
+      <span class="tool-label">Color</span>
+    </div>
+
+    <div class="tool-wrap" data-tool="shape">
+      <button type="button" class="tool" id="btnShape">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="7" cy="7" r="4"/>
+          <rect x="13" y="13" width="8" height="8" rx="1"/>
+          <path d="m14 4 4 6h-8z"/>
+        </svg>
+      </button>
+      <span class="tool-label">Shape</span>
+    </div>
+
+    <div class="sep-h"></div>
+
+    <div class="tool-wrap" data-tool="undo">
+      <button type="button" class="tool" id="btnUndo" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7v6h6"/>
+          <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+        </svg>
+      </button>
+      <span class="tool-label">Undo</span>
+    </div>
+
+    <div class="tool-wrap" data-tool="redo">
+      <button type="button" class="tool" id="btnRedo" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 7v6h-6"/>
+          <path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>
+        </svg>
+      </button>
+      <span class="tool-label">Redo</span>
+    </div>
+
+    <div class="sep-h"></div>
+
+    <div class="tool-wrap" data-tool="delete">
+      <button type="button" class="tool" id="btnDeleteObj" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;">
+          <path d="M3 6h18"/>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/>
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        </svg>
+      </button>
+      <span class="tool-label">Delete</span>
+    </div>
+
+    <div class="sep-h"></div>
+
+    <div id="objCount">Objects<br><b id="objCountNum">0</b></div>
+  </div>
+</div>
+
+<div id="sliderPanel" class="hidden">
+  <div class="sliderBox" id="sizeBox">
+    <span id="sizeLabel">Size</span>
+    <input type="range" class="vslider" id="brushSize" min="0.03" max="0.7" step="0.01" value="0.15">
+  </div>
+  <div class="sliderBox" id="depthBox">
+    <span id="depthLabel">Depth</span>
+    <input type="range" class="vslider" id="eraseDepth" min="0.05" max="1" step="0.01" value="0.35">
+  </div>
+  <div class="sliderBox" id="metalBox">
+    <span>Metal</span>
+    <input type="range" class="vslider" id="matMetal" min="0" max="1" step="0.01" value="0.10">
+  </div>
+  <div class="sliderBox" id="roughBox">
+    <span>Rough</span>
+    <input type="range" class="vslider" id="matRough" min="0" max="1" step="0.01" value="0.45">
+  </div>
+</div>
+
+<div id="densityModal">
+  <div class="panel">
+    <h3>Mesh Density / Resolution</h3>
+    <div class="desc">
+      Rebuilds the <b>currently selected</b> shape with a new resolution.<br>
+      Higher values = smoother surface, more vertices to paint on.
+    </div>
+    <div class="valRow"><span>Resolution</span><b id="densityVal">64</b></div>
+    <input type="range" id="densitySlider" min="2" max="120" step="1" value="64">
+    <div class="stats"><span>Approx. vertices: <b id="densityEstimate">—</b></span></div>
+    <div class="actions">
+      <button type="button" id="btnDensityCancel">Cancel</button>
+      <button type="button" id="btnDensityApply">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div id="importModal">
+  <div class="panel">
+    <h3>Import 3D File</h3>
+    <div class="desc">Selected files will be <b>added</b> to the scene (existing objects stay)</div>
+    <div class="fileRow">
+      <label class="fileLabel">Model file (OBJ / STL / GLTF / GLB / PLY)</label>
+      <input type="file" id="inputModel" class="fileInput" accept=".obj,.stl,.gltf,.glb,.ply">
+    </div>
+    <div class="fileRow">
+      <label class="fileLabel">Material file (optional) <span class="ext">MTL</span></label>
+      <input type="file" id="inputMTL" class="fileInput" accept=".mtl">
+    </div>
+    <div class="fileRow">
+      <label class="fileLabel">Texture file (optional) <span class="ext">PNG / JPG</span></label>
+      <input type="file" id="inputTexture" class="fileInput" accept=".png,.jpg,.jpeg,.webp">
+    </div>
+    <div class="actions">
+      <button type="button" id="btnImportCancel">Cancel</button>
+      <button type="button" id="btnImportLoad" disabled>Add to Scene</button>
+    </div>
+  </div>
+</div>
+
+<div id="importStatus"></div>
+
+<div id="colorPop">
+  <h4>Color Wheel · 4K</h4>
+  <div id="wheelWrap">
+    <canvas id="wheel" width="720" height="720"></canvas>
+    <div id="wheelCursor"></div>
+  </div>
+  <input type="range" id="lightSlider" min="0" max="100" value="55">
+  <div id="colorHex">#FF6B6B</div>
+</div>
+
+<div id="shapePop">
+  <button type="button" class="shapeOpt active" data-shape="sphere" title="Sphere">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.5"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="box" title="Box">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5"/><path d="M12 12v10"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="cylinder" title="Cylinder">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="cone" title="Cone">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M12 2 4 19c0 1.7 3.6 3 8 3s8-1.3 8-3L12 2Z"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="torus" title="Torus">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <ellipse cx="12" cy="12" rx="10" ry="6"/><ellipse cx="12" cy="12" rx="5" ry="2.5"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="tetra" title="Tetrahedron">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M12 2 3 20l9-4 9 4L12 2Z"/><path d="M12 2v14"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="octa" title="Octahedron">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M12 2 3 12l9 10 9-10L12 2Z"/><path d="M3 12h18"/><path d="M12 2v20"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="capsule" title="Capsule">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <rect x="7" y="3" width="10" height="18" rx="5"/>
+    </svg>
+  </button>
+  <button type="button" class="shapeOpt" data-shape="torusKnot" title="Torus Knot">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+      <path d="M4 12a8 8 0 0 1 16 0a8 8 0 0 1-16 0"/><circle cx="12" cy="12" r="3"/>
+    </svg>
+  </button>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { PLYLoader } from 'three/addons/loaders/PLYLoader.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0a0f);
+scene.fog = new THREE.FogExp2(0x0a0a0f, 0.018);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.05, 500);
+camera.position.set(4.5, 3.5, 6.5);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false
+});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+document.getElementById('canvasWrap').appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.rotateSpeed = 0.85;
+controls.zoomSpeed = 0.9;
+controls.panSpeed = 0.8;
+controls.screenSpacePanning = true;
+controls.minDistance = 0.2;
+controls.maxDistance = 60;
+controls.enablePan = true;
+controls.target.set(0, 1, 0);
+controls.update();
+
+scene.add(new THREE.AmbientLight(0x556688, 0.55));
+
+const keyLight = new THREE.DirectionalLight(0xfff4e6, 1.4);
+keyLight.position.set(5, 9, 6);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 30;
+keyLight.shadow.camera.left = -8;
+keyLight.shadow.camera.right = 8;
+keyLight.shadow.camera.top = 8;
+keyLight.shadow.camera.bottom = -8;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+const fillLight = new THREE.PointLight(0x4b7bff, 0.6, 30);
+fillLight.position.set(-5, 3, 4);
+scene.add(fillLight);
+
+const rimLight = new THREE.PointLight(0xff8a5c, 0.4, 25);
+rimLight.position.set(-3, 4, -6);
+scene.add(rimLight);
+
+const grid = new THREE.GridHelper(28, 28, 0x2aff6b, 0x116633);
+grid.position.y = 0;
+scene.add(grid);
+
+const groundMat = new THREE.MeshStandardMaterial({
+  color: 0x0a0a0f, roughness: 0.9, metalness: 0,
+  transparent: true, opacity: 0.35
+});
+const ground = new THREE.Mesh(new THREE.CircleGeometry(14, 64), groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.position.y = -0.001;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const objectGroup = new THREE.Group();
+scene.add(objectGroup);
+
+/* ============================================================
+   MULTI-SELECTION STATE
+============================================================ */
+const objects = [];
+let nextObjId = 1;
+const selection = [];
+let currentMesh = null;
+let currentObj = null;
+
+const INITIAL_SPHERE_DENSITY = 64;
+const DEFAULT_NEW_DENSITY = 32;
+
+let meshDensity = DEFAULT_NEW_DENSITY;
+try {
+  const saved = localStorage.getItem('meshDensity');
+  if (saved) {
+    const n = parseInt(saved, 10);
+    if (!isNaN(n) && n >= 2 && n <= 120) meshDensity = n;
+  }
+} catch (e) {}
+
+let xrayEnabled = false;
+
+function applyXRayToMaterial(mat) {
+  if (!mat) return;
+  mat.transparent = xrayEnabled;
+  mat.opacity = xrayEnabled ? 0.35 : 1.0;
+  mat.depthWrite = !xrayEnabled;
+  mat.needsUpdate = true;
+}
+
+function setXRay(enabled) {
+  xrayEnabled = enabled;
+  objects.forEach(o => {
+    const mats = Array.isArray(o.mesh.material) ? o.mesh.material : [o.mesh.material];
+    mats.forEach(applyXRayToMaterial);
+  });
+  const btn = document.getElementById('btnXRay');
+  if (btn) btn.classList.toggle('active', xrayEnabled);
+  const wrap = btn?.closest('.tool-wrap');
+  if (wrap) wrap.classList.toggle('active', xrayEnabled);
+}
+
+const menuToggle = document.getElementById('menuToggle');
+const dockEl = document.getElementById('dock');
+let dockCollapsed = false;
+
+function setDockCollapsed(collapsed) {
+  dockCollapsed = collapsed;
+  dockEl.classList.toggle('collapsed', dockCollapsed);
+  menuToggle.classList.toggle('collapsed', dockCollapsed);
+  menuToggle.title = dockCollapsed ? 'Show Tools' : 'Hide Tools';
+  if (dockCollapsed) closePops();
+}
+
+menuToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setDockCollapsed(!dockCollapsed);
+  menuToggle.blur();
+});
+
+/* ============================================================
+   TEXTURE-BASED PAINTING (4K per object = 2048x2048)
+============================================================ */
+const TEX_SIZE = 2048;
+
+function createEmptyCanvas() {
+  const c = document.createElement('canvas');
+  c.width = TEX_SIZE; c.height = TEX_SIZE;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+  return c;
+}
+
+function ensureUVs(geo) {
+  if (geo.attributes.uv) return;
+  const pos = geo.attributes.position;
+  const count = pos.count;
+  const uv = new Float32Array(count * 2);
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const size = new THREE.Vector3(); bb.getSize(size);
+  const min = bb.min;
+  for (let i = 0; i < count; i++) {
+    const x = pos.getX(i), y = pos.getY(i);
+    uv[i*2]   = (x - min.x) / (size.x || 1);
+    uv[i*2+1] = (y - min.y) / (size.y || 1);
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+function attachPaintTexture(geo) {
+  ensureUVs(geo);
+  const canvas = createEmptyCanvas();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.flipY = true;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.encoding = THREE.sRGBEncoding;
+  texture.needsUpdate = true;
+  return { canvas, texture, ctx: canvas.getContext('2d') };
+}
+
+function makePaintMaterial(texture, metalness = 0.1, roughness = 0.45) {
+  const mat = new THREE.MeshStandardMaterial({
+    map: texture, roughness, metalness, side: THREE.DoubleSide
+  });
+  applyXRayToMaterial(mat);
+  return mat;
+}
+
+/* ============================================================
+   PER-FACE UV ATLAS FOR BOX
+============================================================ */
+const BOX_ATLAS_COLS = 3;
+const BOX_ATLAS_ROWS = 2;
+const BOX_PAD = 0.01;
+
+function applyBoxAtlasUVs(geo) {
+  const pos = geo.attributes.position;
+  const uvAttr = geo.attributes.uv;
+  const count = pos.count;
+  if (!uvAttr) return;
+
+  const faceOrder = [
+    { col: 0, row: 0 },
+    { col: 1, row: 0 },
+    { col: 2, row: 0 },
+    { col: 0, row: 1 },
+    { col: 1, row: 1 },
+    { col: 2, row: 1 }
+  ];
+
+  const cellW = 1 / BOX_ATLAS_COLS;
+  const cellH = 1 / BOX_ATLAS_ROWS;
+
+  for (let i = 0; i < count; i++) {
+    const faceIdx = Math.floor(i / 6);
+    const cell = faceOrder[faceIdx % 6] || { col: 0, row: 0 };
+    const u0 = cell.col * cellW + BOX_PAD;
+    const v0 = cell.row * cellH + BOX_PAD;
+    const u1 = (cell.col + 1) * cellW - BOX_PAD;
+    const v1 = (cell.row + 1) * cellH - BOX_PAD;
+    const localU = uvAttr.getX(i);
+    const localV = uvAttr.getY(i);
+    uvAttr.setXY(i,
+      u0 + localU * (u1 - u0),
+      v0 + localV * (v1 - v0)
+    );
+  }
+  uvAttr.needsUpdate = true;
+}
+
+/* ============================================================
+   HISTORY PER OBJECT
+============================================================ */
+function createHistory() { return { undoStack: [], redoStack: [], maxSize: 20 }; }
+
+const btnUndo = document.getElementById('btnUndo');
+const btnRedo = document.getElementById('btnRedo');
+
+function updateHistoryButtons() {
+  if (selection.length !== 1) { btnUndo.disabled = true; btnRedo.disabled = true; return; }
+  const obj = selection[0];
+  btnUndo.disabled = obj.history.undoStack.length === 0;
+  btnRedo.disabled = obj.history.redoStack.length === 0;
+}
+
+function takeSnapshot(obj) {
+  if (!obj) return null;
+  const mesh = obj.mesh;
+  const geo = mesh.geometry;
+  const posAttr = geo.attributes.position;
+  const snap = {
+    position: posAttr ? new Float32Array(posAttr.array) : null,
+    meshPos: mesh.position.clone(),
+    meshScale: mesh.scale.clone(),
+    meshQuat: mesh.quaternion.clone(),
+    texture: null,
+    metalness: obj.matMetalness,
+    roughness: obj.matRoughness
+  };
+  if (obj.paint && obj.paint.canvas) {
+    const ctx = obj.paint.canvas.getContext('2d');
+    try { snap.texture = ctx.getImageData(0, 0, TEX_SIZE, TEX_SIZE); } catch (e) { snap.texture = null; }
+  }
+  return snap;
+}
+
+function pushSnapshot(obj, snap) {
+  if (!obj || !snap) return;
+  const h = obj.history;
+  h.undoStack.push(snap);
+  if (h.undoStack.length > h.maxSize) h.undoStack.shift();
+  h.redoStack.length = 0;
+  if (selection.length === 1 && selection[0] === obj) updateHistoryButtons();
+  scheduleAutoSave();
+}
+
+function applySnapshot(obj, snap) {
+  if (!obj || !snap) return;
+  const mesh = obj.mesh;
+  const geo = mesh.geometry;
+  const posAttr = geo.attributes.position;
+
+  if (posAttr && snap.position && posAttr.array.length === snap.position.length) {
+    posAttr.array.set(snap.position);
+    posAttr.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+  if (snap.meshPos) mesh.position.copy(snap.meshPos);
+  if (snap.meshScale) mesh.scale.copy(snap.meshScale);
+  if (snap.meshQuat) mesh.quaternion.copy(snap.meshQuat);
+
+  if (snap.texture && obj.paint && obj.paint.ctx) {
+    obj.paint.ctx.putImageData(snap.texture, 0, 0);
+    obj.paint.texture.needsUpdate = true;
+  }
+
+  if (typeof snap.metalness === 'number') {
+    obj.matMetalness = snap.metalness;
+    if (mesh.material) { mesh.material.metalness = snap.metalness; mesh.material.needsUpdate = true; }
+  }
+  if (typeof snap.roughness === 'number') {
+    obj.matRoughness = snap.roughness;
+    if (mesh.material) { mesh.material.roughness = snap.roughness; mesh.material.needsUpdate = true; }
+  }
+
+  if (selection.length === 1 && selection[0] === obj) {
+    syncMatSliders();
+    if (gizmoGroup.visible) updateGizmoFromSelection();
+  }
+}
+
+function undo() {
+  if (selection.length !== 1) return;
+  const obj = selection[0];
+  if (obj.history.undoStack.length === 0) return;
+  const current = takeSnapshot(obj);
+  const prev = obj.history.undoStack.pop();
+  obj.history.redoStack.push(current);
+  applySnapshot(obj, prev);
+  updateHistoryButtons();
+  scheduleAutoSave();
+}
+
+function redo() {
+  if (selection.length !== 1) return;
+  const obj = selection[0];
+  if (obj.history.redoStack.length === 0) return;
+  const current = takeSnapshot(obj);
+  const next = obj.history.redoStack.pop();
+  obj.history.undoStack.push(current);
+  applySnapshot(obj, next);
+  updateHistoryButtons();
+  scheduleAutoSave();
+}
+
+btnUndo.addEventListener('click', undo);
+btnRedo.addEventListener('click', redo);
+
+/* ============================================================
+   GIZMO (works for a set of selected objects as one unit)
+============================================================ */
+const gizmoGroup = new THREE.Group();
+gizmoGroup.visible = false;
+scene.add(gizmoGroup);
+
+const gizmoProxies = [];
+const GIZMO_HIGHLIGHT = 0x6ea8ff;
+const GIZMO_MID_COLOR = 0x4be08c;
+const GIZMO_WIRE = 0x2b6cff;
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const edges = new THREE.EdgesGeometry(boxGeo);
+const wireMat = new THREE.LineBasicMaterial({
+  color: GIZMO_WIRE, transparent: true, opacity: 0.9, depthTest: false
+});
+const wireBox = new THREE.LineSegments(edges, wireMat);
+wireBox.renderOrder = 999;
+gizmoGroup.add(wireBox);
+
+const cornerGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+const proxySphereGeo = new THREE.SphereGeometry(0.24, 10, 8);
+const proxySphereMat = new THREE.MeshBasicMaterial({ visible: false });
+
+const cornerSigns = [
+  [-1,-1,-1],[ 1,-1,-1],[ 1, 1,-1],[-1, 1,-1],
+  [-1,-1, 1],[ 1,-1, 1],[ 1, 1, 1],[-1, 1, 1]
+];
+cornerSigns.forEach(sign => {
+  const cube = new THREE.Mesh(cornerGeo, new THREE.MeshBasicMaterial({
+    color: GIZMO_HIGHLIGHT, depthTest: false
+  }));
+  cube.position.set(sign[0]*0.5, sign[1]*0.5, sign[2]*0.5);
+  cube.userData.type = 'corner';
+  cube.renderOrder = 1000;
+  gizmoGroup.add(cube);
+  const proxy = new THREE.Mesh(proxySphereGeo, proxySphereMat);
+  proxy.position.copy(cube.position);
+  proxy.userData.sign = sign;
+  proxy.userData.type = 'corner';
+  proxy.userData.visual = cube;
+  gizmoGroup.add(proxy);
+  gizmoProxies.push(proxy);
+});
+
+const midDefs = [
+  { axis:'y', sign: 1, pos:[0,  0.5, 0] },
+  { axis:'y', sign:-1, pos:[0, -0.5, 0] },
+  { axis:'x', sign: 1, pos:[ 0.5, 0, 0] },
+  { axis:'x', sign:-1, pos:[-0.5, 0, 0] },
+  { axis:'z', sign: 1, pos:[0, 0,  0.5] },
+  { axis:'z', sign:-1, pos:[0, 0, -0.5] }
+];
+const midGeo = new THREE.BoxGeometry(0.13, 0.13, 0.13);
+const midProxyGeo = new THREE.SphereGeometry(0.24, 10, 8);
+midDefs.forEach(def => {
+  const cube = new THREE.Mesh(midGeo, new THREE.MeshBasicMaterial({
+    color: GIZMO_MID_COLOR, depthTest: false
+  }));
+  cube.position.set(def.pos[0], def.pos[1], def.pos[2]);
+  cube.userData.type = 'mid';
+  cube.renderOrder = 1000;
+  gizmoGroup.add(cube);
+  const proxy = new THREE.Mesh(midProxyGeo, proxySphereMat);
+  proxy.position.copy(cube.position);
+  proxy.userData.axis = def.axis;
+  proxy.userData.sign = def.sign;
+  proxy.userData.type = 'mid';
+  proxy.userData.visual = cube;
+  gizmoGroup.add(proxy);
+  gizmoProxies.push(proxy);
+});
+
+const arrowColor = 0xffd166;
+
+const upArrowGroup = new THREE.Group();
+const upShaft = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8),
+  new THREE.MeshBasicMaterial({ color: arrowColor, depthTest: false })
+);
+upShaft.position.set(0, 0.16, 0);
+upShaft.renderOrder = 1001;
+upArrowGroup.add(upShaft);
+const upHead = new THREE.Mesh(
+  new THREE.ConeGeometry(0.09, 0.16, 12),
+  new THREE.MeshBasicMaterial({ color: arrowColor, depthTest: false })
+);
+upHead.position.set(0, 0.40, 0);
+upHead.renderOrder = 1001;
+upArrowGroup.add(upHead);
+const upProxy = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), proxySphereMat);
+upProxy.position.set(0, 0.30, 0);
+upProxy.userData.type = 'moveUp';
+upProxy.userData.visual = upArrowGroup;
+upArrowGroup.add(upProxy);
+gizmoProxies.push(upProxy);
+gizmoGroup.add(upArrowGroup);
+
+const rightArrowGroup = new THREE.Group();
+const rightShaft = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8),
+  new THREE.MeshBasicMaterial({ color: arrowColor, depthTest: false })
+);
+rightShaft.rotation.z = Math.PI / 2;
+rightShaft.position.set(0.16, 0, 0);
+rightShaft.renderOrder = 1001;
+rightArrowGroup.add(rightShaft);
+const rightHead = new THREE.Mesh(
+  new THREE.ConeGeometry(0.09, 0.16, 12),
+  new THREE.MeshBasicMaterial({ color: arrowColor, depthTest: false })
+);
+rightHead.rotation.z = -Math.PI / 2;
+rightHead.position.set(0.40, 0, 0);
+rightHead.renderOrder = 1001;
+rightArrowGroup.add(rightHead);
+const rightProxy = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), proxySphereMat);
+rightProxy.position.set(0.30, 0, 0);
+rightProxy.userData.type = 'moveRight';
+rightProxy.userData.visual = rightArrowGroup;
+rightArrowGroup.add(rightProxy);
+gizmoProxies.push(rightProxy);
+gizmoGroup.add(rightArrowGroup);
+
+let gizmoSize = new THREE.Vector3(1,1,1);
+let gizmoLocalCenter = new THREE.Vector3(0,0,0);
+let gizmoWorldCenter = new THREE.Vector3(0,0,0);
+let gizmoScale = 1;
+
+function getSelectionWorldBox() {
+  if (selection.length === 0) return null;
+  const box = new THREE.Box3();
+  selection.forEach(obj => {
+    obj.mesh.updateMatrixWorld(true);
+    box.expandByObject(obj.mesh);
+  });
+  return box;
+}
+
+function updateGizmoFromSelection() {
+  if (selection.length === 0) { gizmoGroup.visible = false; return; }
+  const box = getSelectionWorldBox();
+  if (!box || box.isEmpty()) { gizmoGroup.visible = false; return; }
+
+  const worldSize = new THREE.Vector3();
+  const worldCenter = new THREE.Vector3();
+  box.getSize(worldSize);
+  box.getCenter(worldCenter);
+
+  gizmoSize.copy(worldSize);
+  gizmoWorldCenter.copy(worldCenter);
+
+  gizmoGroup.position.copy(gizmoWorldCenter);
+  gizmoGroup.quaternion.identity();
+  gizmoGroup.scale.set(
+    Math.max(worldSize.x, 0.01),
+    Math.max(worldSize.y, 0.01),
+    Math.max(worldSize.z, 0.01)
+  );
+  gizmoScale = Math.max(worldSize.x, worldSize.y, worldSize.z, 0.01);
+  gizmoGroup.visible = true;
+}
+
+function showGizmo() { if (selection.length > 0) updateGizmoFromSelection(); }
+function hideGizmo() { gizmoGroup.visible = false; }
+
+/* ============================================================
+   OBJ / MTL PARSING
+============================================================ */
+function parseMTLColors(mtlText) {
+  const result = {};
+  const lines = mtlText.split(/\r?\n/);
+  let currentMat = null;
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('newmtl ')) {
+      currentMat = line.substring(7).trim();
+      result[currentMat] = { Kd: null, map_Kd: null };
+    } else if (currentMat && line.startsWith('Kd ')) {
+      const p = line.substring(3).trim().split(/\s+/).map(Number);
+      if (p.length >= 3) result[currentMat].Kd = [p[0], p[1], p[2]];
+    } else if (currentMat && line.startsWith('map_Kd ')) {
+      result[currentMat].map_Kd = line.substring(7).trim();
+    }
+  }
+  return result;
+}
+
+function parseOBJManual(objText) {
+  const lines = objText.split(/\r?\n/);
+  const vertices = [], uvs = [], normals = [], groups = [];
+  let currentMat = 'default', currentGroup = null;
+  function flushGroup() { currentGroup = null; }
+  function ensureGroup() {
+    if (!currentGroup) {
+      currentGroup = { material: currentMat, positions: [], uvs: [], normals: [] };
+      groups.push(currentGroup);
+    }
+    return currentGroup;
+  }
+  function pushVertex(grp, vi, ti, ni) {
+    const v = vertices[vi] || [0,0,0];
+    const t = (ti >= 0 && uvs[ti]) ? uvs[ti] : [0,0];
+    const n = (ni >= 0 && normals[ni]) ? normals[ni] : [0,0,1];
+    grp.positions.push(v[0], v[1], v[2]);
+    grp.uvs.push(t[0], t[1]);
+    grp.normals.push(n[0], n[1], n[2]);
+  }
+  function parseFacePart(part) {
+    const seg = part.split('/');
+    let vi = seg[0] ? parseInt(seg[0], 10) : 0;
+    let ti = seg[1] ? parseInt(seg[1], 10) : 0;
+    let ni = seg[2] ? parseInt(seg[2], 10) : 0;
+    vi = vi > 0 ? vi - 1 : vertices.length + vi;
+    ti = ti > 0 ? ti - 1 : (ti < 0 ? uvs.length + ti : -1);
+    ni = ni > 0 ? ni - 1 : (ni < 0 ? normals.length + ni : -1);
+    return { vi, ti, ni };
+  }
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('v ')) {
+      const p = line.substring(2).trim().split(/\s+/).map(Number);
+      vertices.push([p[0], p[1], p[2]]);
+    } else if (line.startsWith('vt ')) {
+      const p = line.substring(3).trim().split(/\s+/).map(Number);
+      uvs.push([p[0], p[1]]);
+    } else if (line.startsWith('vn ')) {
+      const p = line.substring(3).trim().split(/\s+/).map(Number);
+      normals.push([p[0], p[1], p[2]]);
+    } else if (line.startsWith('usemtl ')) {
+      currentMat = line.substring(7).trim();
+      flushGroup();
+    } else if (line.startsWith('f ')) {
+      const grp = ensureGroup();
+      const parts = line.substring(2).trim().split(/\s+/);
+      const idxList = parts.map(parseFacePart);
+      for (let i = 1; i < idxList.length - 1; i++) {
+        pushVertex(grp, idxList[0].vi, idxList[0].ti, idxList[0].ni);
+        pushVertex(grp, idxList[i].vi, idxList[i].ti, idxList[i].ni);
+        pushVertex(grp, idxList[i+1].vi, idxList[i+1].ti, idxList[i+1].ni);
+      }
+    }
+  }
+  return groups;
+}
+
+function bakeTextureToCanvas(geo, texture, canvas) {
+  const img = texture.image;
+  if (!img) return false;
+  const w = img.width || 0, h = img.height || 0;
+  if (!w || !h) return false;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, TEX_SIZE, TEX_SIZE);
+  return true;
+}
+
+function bakeGroupColorToCanvas(geo, rgb, canvas) {
+  const ctx = canvas.getContext('2d');
+  const r = Math.round((rgb[0] || 0.8) * 255);
+  const g = Math.round((rgb[1] || 0.8) * 255);
+  const b = Math.round((rgb[2] || 0.8) * 255);
+  ctx.fillStyle = `rgb(${r},${g},${b})`;
+  ctx.fillRect(0, 0, TEX_SIZE, TEX_SIZE);
+}
+
+/* ============================================================
+   OBJECT REGISTRATION & SELECTION
+============================================================ */
+function registerObject(mesh, paintInfo, shapeType = null, density = DEFAULT_NEW_DENSITY) {
+  const id = nextObjId++;
+  const mat = mesh.material;
+  const obj = {
+    id, mesh,
+    shapeType, density,
+    paint: paintInfo || null,
+    matMetalness: (mat && typeof mat.metalness === 'number') ? mat.metalness : 0.10,
+    matRoughness: (mat && typeof mat.roughness === 'number') ? mat.roughness : 0.45,
+    history: createHistory()
+  };
+  mesh.userData.objId = id;
+  objects.push(obj);
+  objectGroup.add(mesh);
+  scheduleAutoSave();
+  return obj;
+}
+
+function refreshCurrentFromSelection() {
+  if (selection.length === 1) {
+    currentObj = selection[0];
+    currentMesh = currentObj.mesh;
+  } else {
+    currentObj = null;
+    currentMesh = null;
+  }
+  updateDeleteBtn();
+  updateHistoryButtons();
+  updateDensityButton();
+  updateObjCount();
+  syncMatSliders();
+  updateMultiBadge();
+}
+
+function selectObject(obj, showGizmoNow = false) {
+  selection.length = 0;
+  if (obj) selection.push(obj);
+  refreshCurrentFromSelection();
+  if (showGizmoNow && selection.length > 0) showGizmo();
+  else hideGizmo();
+}
+
+function toggleObjectSelection(obj) {
+  const idx = selection.indexOf(obj);
+  if (idx >= 0) selection.splice(idx, 1);
+  else selection.push(obj);
+  refreshCurrentFromSelection();
+  if (gizmoGroup.visible) updateGizmoFromSelection();
+}
+
+function clearSelection() {
+  selection.length = 0;
+  refreshCurrentFromSelection();
+  hideGizmo();
+}
+
+function updateMultiBadge() {
+  const badge = document.getElementById('multiBadge');
+  if (selection.length > 1) {
+    badge.textContent = selection.length + ' selected';
+    badge.classList.add('show');
+  } else {
+    badge.classList.remove('show');
+  }
+}
+
+function updateObjCount() {
+  document.getElementById('objCountNum').textContent = objects.length;
+  updateDeleteBtn();
+}
+function updateDeleteBtn() { document.getElementById('btnDeleteObj').disabled = selection.length === 0; }
+
+function updateDensityButton() {
+  const btn = document.getElementById('ioDensity');
+  if (!btn) return;
+  btn.disabled = (selection.length !== 1);
+  btn.title = (selection.length === 1)
+    ? 'Mesh Density (for selected shape)'
+    : 'Mesh Density (select a single shape first)';
+}
+
+function deleteActiveObject() {
+  if (selection.length === 0) return;
+  const toDelete = [...selection];
+  toDelete.forEach(obj => {
+    const idx = objects.indexOf(obj);
+    if (idx >= 0) objects.splice(idx, 1);
+    objectGroup.remove(obj.mesh);
+    obj.mesh.geometry?.dispose();
+    if (obj.mesh.material?.map) obj.mesh.material.map.dispose();
+    obj.mesh.material?.dispose();
+  });
+  selection.length = 0;
+  hideGizmo();
+  refreshCurrentFromSelection();
+  scheduleAutoSave();
+}
+document.getElementById('btnDeleteObj').addEventListener('click', deleteActiveObject);
+
+/* ============================================================
+   GEOMETRY FACTORY — preserves UVs, applies Box UV Atlas
+============================================================ */
+function makeGeometryForShape(type, density) {
+  const d = Math.max(2, Math.min(120, density || DEFAULT_NEW_DENSITY));
+  const segA = d, segB = Math.max(2, Math.round(d * 0.75)), segC = Math.max(2, Math.round(d * 0.55));
+  let geo;
+  switch(type) {
+    case 'sphere': geo = new THREE.SphereGeometry(1.15, Math.max(3, segA), Math.max(2, segB)); break;
+    case 'box':
+      geo = new THREE.BoxGeometry(1.7, 1.7, 1.7, 1, 1, 1);
+      break;
+    case 'cylinder': geo = new THREE.CylinderGeometry(0.95, 0.95, 2.0, segA, segB); break;
+    case 'cone': geo = new THREE.ConeGeometry(1.15, 2.2, segA, segB); break;
+    case 'torus': geo = new THREE.TorusGeometry(1.0, 0.42, Math.max(3, segB), segA); break;
+    case 'tetra': geo = new THREE.TetrahedronGeometry(1.3, Math.max(0, Math.round(d / 8))); break;
+    case 'octa': geo = new THREE.OctahedronGeometry(1.3, Math.max(0, Math.round(d / 8))); break;
+    case 'capsule': geo = new THREE.CapsuleGeometry(0.75, 1.1, segB, segA); break;
+    case 'torusKnot': geo = new THREE.TorusKnotGeometry(0.85, 0.32, segA * 2, segC); break;
+    default: geo = new THREE.SphereGeometry(1.15, segA, segB);
+  }
+
+  const uvBefore = geo.attributes.uv ? new Float32Array(geo.attributes.uv.array) : null;
+  const indexBefore = geo.index ? new Uint32Array(geo.index.array) : null;
+
+  geo = geo.toNonIndexed();
+
+  if (uvBefore && indexBefore) {
+    const uvAttrOld = new THREE.BufferAttribute(uvBefore, 2);
+    const newCount = geo.attributes.position.count;
+    const newUv = new Float32Array(newCount * 2);
+    for (let i = 0; i < newCount; i++) {
+      const oldIdx = indexBefore[i];
+      newUv[i*2]     = uvAttrOld.getX(oldIdx);
+      newUv[i*2 + 1] = uvAttrOld.getY(oldIdx);
+    }
+    geo.setAttribute('uv', new THREE.BufferAttribute(newUv, 2));
+  } else if (uvBefore) {
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvBefore, 2));
+  } else {
+    ensureUVs(geo);
+  }
+
+  if (type === 'box') {
+    applyBoxAtlasUVs(geo);
+  }
+
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildShape(type, density, autoSelect = false, fromRestore = false) {
+  hideGizmo();
+  const d = Math.max(2, Math.min(120, density || DEFAULT_NEW_DENSITY));
+  const geo = makeGeometryForShape(type, d);
+  const paintInfo = attachPaintTexture(geo);
+  const mat = makePaintMaterial(paintInfo.texture, 0.10, 0.45);
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+
+  if (!fromRestore) {
+    const n = objects.length;
+    const angle = n * 2.4;
+    const radius = n === 0 ? 0 : 1.8 + n * 0.3;
+    mesh.position.set(Math.cos(angle) * radius, 1.25, Math.sin(angle) * radius);
+  }
+
+  const obj = registerObject(mesh, paintInfo, type, d);
+  if (autoSelect) selectObject(obj, false);
+  updateObjCount();
+  return obj;
+}
+
+function rebuildObjectWithDensity(obj, newDensity) {
+  if (!obj || !obj.shapeType) { showStatus('This object has no shape info (imported?)', true); return; }
+  const d = Math.max(2, Math.min(120, newDensity));
+  const newGeo = makeGeometryForShape(obj.shapeType, d);
+
+  if (!obj.paint || !obj.paint.canvas) {
+    const pi = attachPaintTexture(newGeo);
+    obj.paint = pi;
+    obj.mesh.material.map = pi.texture;
+    obj.mesh.material.needsUpdate = true;
+  } else {
+    ensureUVs(newGeo);
+  }
+
+  obj.mesh.geometry = newGeo;
+  obj.density = d;
+  obj.history.undoStack.length = 0;
+  obj.history.redoStack.length = 0;
+  updateHistoryButtons();
+
+  if (currentObj === obj) {
+    currentMesh = obj.mesh;
+    if (gizmoGroup.visible) updateGizmoFromSelection();
+  }
+  scheduleAutoSave();
+}
+
+/* ============================================================
+   STATE
+============================================================ */
+let activeTool = null;
+let brushColor = '#FF6B6B';
+let brushSize = 0.15;
+let eraseDepth = 0.35;
+let isDrawing = false;
+let strokeSnapshot = null;
+let gizmoDragSnapshots = null;
+
+let pullActive = false;
+let pullStartLocal = null;
+let pullStartPointer = null;
+let pullCameraRight = null;
+let pullCameraUp = null;
+let pullUnitsPerPixel = 1;
+
+let brushMetalness = 0.10;
+let brushRoughness = 0.45;
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+
+/* ============================================================
+   MODE
+============================================================ */
+function applyMode() {
+  if (activeTool) {
+    controls.enabled = false;
+    if (activeTool === 'eraserMesh') document.body.style.cursor = 'not-allowed';
+    else if (activeTool === 'eraserColor') document.body.style.cursor = 'cell';
+    else if (activeTool === 'pull') document.body.style.cursor = 'grab';
+    else document.body.style.cursor = 'crosshair';
+  } else {
+    controls.enabled = true;
+    document.body.style.cursor = '';
+  }
+
+  const sliderPanel = document.getElementById('sliderPanel');
+  if (!activeTool) sliderPanel.classList.add('hidden');
+  else { sliderPanel.classList.remove('hidden'); syncMatSliders(); }
+
+  updateSizeLabel();
+  hideGizmo();
+  updateDensityButton();
+}
+
+function updateSizeLabel() {
+  const sizeLabel = document.getElementById('sizeLabel');
+  const depthLabel = document.getElementById('depthLabel');
+  const sizeBox = document.getElementById('sizeBox');
+  const depthBox = document.getElementById('depthBox');
+
+  sizeBox.classList.remove('disabled');
+  depthBox.classList.remove('disabled');
+
+  if (activeTool === 'eraserColor') { sizeLabel.textContent = 'Diameter'; depthLabel.textContent = 'Strength'; }
+  else if (activeTool === 'eraserMesh') { sizeLabel.textContent = 'Diameter'; depthLabel.textContent = 'Depth'; }
+  else if (activeTool === 'shadow') { sizeLabel.textContent = 'Size'; depthLabel.textContent = 'Strength'; }
+  else if (activeTool === 'brush') { sizeLabel.textContent = 'Size'; depthLabel.textContent = '—'; depthBox.classList.add('disabled'); }
+  else if (activeTool === 'pull') { sizeLabel.textContent = 'Size'; depthLabel.textContent = '—'; depthBox.classList.add('disabled'); }
+  else { sizeLabel.textContent = 'Size'; depthLabel.textContent = 'Depth'; }
+}
+
+/* ============================================================
+   MATERIAL SYNC HELPERS
+============================================================ */
+const matMetalSlider = document.getElementById('matMetal');
+const matRoughSlider = document.getElementById('matRough');
+
+function syncMatSliders() {
+  if (selection.length >= 1) {
+    brushMetalness = selection[0].matMetalness;
+    brushRoughness = selection[0].matRoughness;
+  }
+  matMetalSlider.value = brushMetalness;
+  matRoughSlider.value = brushRoughness;
+}
+
+/* ============================================================
+   SMOOTH TEXTURE PAINTING — clipped to active UV cell
+============================================================ */
+function getFaceCellFromUV(obj, uv) {
+  if (!obj || obj.shapeType !== 'box') return null;
+  const cellW = 1 / BOX_ATLAS_COLS;
+  const cellH = 1 / BOX_ATLAS_ROWS;
+  const col = Math.min(BOX_ATLAS_COLS - 1, Math.max(0, Math.floor(uv.x / cellW)));
+  const row = Math.min(BOX_ATLAS_ROWS - 1, Math.max(0, Math.floor(uv.y / cellH)));
+  return {
+    u0: col * cellW + BOX_PAD,
+    u1: (col + 1) * cellW - BOX_PAD,
+    v0: row * cellH + BOX_PAD,
+    v1: (row + 1) * cellH - BOX_PAD
+  };
+}
+
+function paintSmoothAtUV(obj, uv, colorHex, radiusWorld, opacity = 0.95) {
+  if (!obj || !obj.paint) return;
+  const { ctx, texture, canvas } = obj.paint;
+  const geo = obj.mesh.geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const size = new THREE.Vector3();
+  geo.boundingBox.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  const radiusPxBase = Math.max(2, (radiusWorld / maxDim) * TEX_SIZE);
+
+  const px = uv.x * TEX_SIZE, py = (1 - uv.y) * TEX_SIZE;
+
+  const cell = getFaceCellFromUV(obj, uv);
+
+  ctx.save();
+  if (cell) {
+    const clipX = cell.u0 * TEX_SIZE;
+    const clipY = (1 - cell.v1) * TEX_SIZE;
+    const clipW = (cell.u1 - cell.u0) * TEX_SIZE;
+    const clipH = (cell.v1 - cell.v0) * TEX_SIZE;
+    ctx.beginPath();
+    ctx.rect(clipX, clipY, clipW, clipH);
+    ctx.clip();
+
+    const cellScale = Math.min(clipW, clipH);
+    const radiusPx = Math.max(2, Math.min(radiusPxBase, cellScale * 0.5));
+    const grd = ctx.createRadialGradient(px, py, 0, px, py, radiusPx);
+    const c = new THREE.Color(colorHex);
+    const r = Math.round(c.r * 255), g = Math.round(c.g * 255), b = Math.round(c.b * 255);
+    grd.addColorStop(0, `rgba(${r},${g},${b},${opacity})`);
+    grd.addColorStop(0.6, `rgba(${r},${g},${b},${opacity * 0.55})`);
+    grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(px, py, radiusPx, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const grd = ctx.createRadialGradient(px, py, 0, px, py, radiusPxBase);
+    const c = new THREE.Color(colorHex);
+    const r = Math.round(c.r * 255), g = Math.round(c.g * 255), b = Math.round(c.b * 255);
+    grd.addColorStop(0, `rgba(${r},${g},${b},${opacity})`);
+    grd.addColorStop(0.6, `rgba(${r},${g},${b},${opacity * 0.55})`);
+    grd.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(px, py, radiusPxBase, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  texture.needsUpdate = true;
+}
+
+function eraseSmoothAtUV(obj, uv, radiusWorld, strength) {
+  if (!obj || !obj.paint) return;
+  const { ctx, texture } = obj.paint;
+  const geo = obj.mesh.geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const size = new THREE.Vector3();
+  geo.boundingBox.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  const radiusPxBase = Math.max(2, (radiusWorld / maxDim) * TEX_SIZE);
+  const px = uv.x * TEX_SIZE, py = (1 - uv.y) * TEX_SIZE;
+
+  const cell = getFaceCellFromUV(obj, uv);
+
+  ctx.save();
+  if (cell) {
+    const clipX = cell.u0 * TEX_SIZE;
+    const clipY = (1 - cell.v1) * TEX_SIZE;
+    const clipW = (cell.u1 - cell.u0) * TEX_SIZE;
+    const clipH = (cell.v1 - cell.v0) * TEX_SIZE;
+    ctx.beginPath();
+    ctx.rect(clipX, clipY, clipW, clipH);
+    ctx.clip();
+    const cellScale = Math.min(clipW, clipH);
+    const radiusPx = Math.max(2, Math.min(radiusPxBase, cellScale * 0.5));
+    const grd = ctx.createRadialGradient(px, py, 0, px, py, radiusPx);
+    grd.addColorStop(0, `rgba(255,255,255,${Math.min(1, strength)})`);
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(px, py, radiusPx, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const grd = ctx.createRadialGradient(px, py, 0, px, py, radiusPxBase);
+    grd.addColorStop(0, `rgba(255,255,255,${Math.min(1, strength)})`);
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(px, py, radiusPxBase, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  texture.needsUpdate = true;
+}
+
+function shadowSmoothAtUV(obj, uv, radiusWorld, strength) {
+  if (!obj || !obj.paint) return;
+  const { ctx, texture } = obj.paint;
+  const geo = obj.mesh.geometry;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const size = new THREE.Vector3();
+  geo.boundingBox.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  const radiusPxBase = Math.max(2, (radiusWorld / maxDim) * TEX_SIZE);
+  const px = uv.x * TEX_SIZE, py = (1 - uv.y) * TEX_SIZE;
+
+  const cell = getFaceCellFromUV(obj, uv);
+
+  ctx.save();
+  if (cell) {
+    const clipX = cell.u0 * TEX_SIZE;
+    const clipY = (1 - cell.v1) * TEX_SIZE;
+    const clipW = (cell.u1 - cell.u0) * TEX_SIZE;
+    const clipH = (cell.v1 - cell.v0) * TEX_SIZE;
+    ctx.beginPath();
+    ctx.rect(clipX, clipY, clipW, clipH);
+    ctx.clip();
+    const cellScale = Math.min(clipW, clipH);
+    const radiusPx = Math.max(2, Math.min(radiusPxBase, cellScale * 0.5));
+    const grd = ctx.createRadialGradient(px, py, 0, px, py, radiusPx);
+    grd.addColorStop(0, `rgba(0,0,0,${Math.min(1, strength)})`);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(px, py, radiusPx, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const grd = ctx.createRadialGradient(px, py, 0, px, py, radiusPxBase);
+    grd.addColorStop(0, `rgba(0,0,0,${Math.min(1, strength)})`);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(px, py, radiusPxBase, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  texture.needsUpdate = true;
+}
+
+/* ============================================================
+   MESH SCULPT / PULL
+============================================================ */
+function sculptAtLocal(mesh, hitLocal) {
+  if (!mesh) return;
+  const geo = mesh.geometry;
+  const positions = geo.attributes.position;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const size = new THREE.Vector3();
+  geo.boundingBox.getSize(size);
+  const modelScale = Math.max(size.x, size.y, size.z) || 1;
+  const radius = brushSize * modelScale * 0.5;
+  const radiusSq = radius * radius;
+  const strength = eraseDepth;
+  const vCount = positions.count;
+  let changed = false;
+  for (let i = 0; i < vCount; i++) {
+    const px = positions.getX(i), py = positions.getY(i), pz = positions.getZ(i);
+    const dx = px - hitLocal.x, dy = py - hitLocal.y, dz = pz - hitLocal.z;
+    const d2 = dx*dx + dy*dy + dz*dz;
+    if (d2 < radiusSq) {
+      const dist = Math.sqrt(d2);
+      const t = 1 - dist / radius;
+      const w = t * t * (3 - 2 * t);
+      const k = w * strength * 0.5;
+      positions.setXYZ(i, px - dx * k, py - dy * k, pz - dz * k);
+      changed = true;
+    }
+  }
+  if (changed) { positions.needsUpdate = true; geo.computeVertexNormals(); }
+}
+
+function pullAtLocal(mesh, centerLocal, deltaLocal) {
+  if (!mesh) return;
+  const geo = mesh.geometry;
+  const positions = geo.attributes.position;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const size = new THREE.Vector3();
+  geo.boundingBox.getSize(size);
+  const modelScale = Math.max(size.x, size.y, size.z) || 1;
+  const radius = brushSize * modelScale * 0.5;
+  const radiusSq = radius * radius;
+  const vCount = positions.count;
+  let changed = false;
+  for (let i = 0; i < vCount; i++) {
+    const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i);
+    const dx = x - centerLocal.x, dy = y - centerLocal.y, dz = z - centerLocal.z;
+    const d2 = dx*dx + dy*dy + dz*dz;
+    if (d2 < radiusSq) {
+      const t = 1 - Math.sqrt(d2) / radius;
+      const w = t * t * (3 - 2 * t);
+      positions.setXYZ(i, x + deltaLocal.x * w, y + deltaLocal.y * w, z + deltaLocal.z * w);
+      changed = true;
+    }
+  }
+  if (changed) { positions.needsUpdate = true; geo.computeVertexNormals(); }
+}
+
+function paintAtHit(hit, obj) {
+  if (!obj || !activeTool) return;
+  const mesh = obj.mesh;
+  if (activeTool === 'brush' || activeTool === 'eraserColor' || activeTool === 'shadow') {
+    if (!hit.uv) return;
+    const geo = mesh.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const size = new THREE.Vector3();
+    geo.boundingBox.getSize(size);
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    const radiusWorld = brushSize * maxDim * 0.5;
+
+    if (activeTool === 'brush') {
+      paintSmoothAtUV(obj, hit.uv, brushColor, radiusWorld, 0.95);
+      obj.matMetalness = brushMetalness;
+      obj.matRoughness = brushRoughness;
+      if (mesh.material) {
+        mesh.material.metalness = brushMetalness;
+        mesh.material.roughness = brushRoughness;
+        mesh.material.needsUpdate = true;
+      }
+    } else if (activeTool === 'eraserColor') {
+      eraseSmoothAtUV(obj, hit.uv, radiusWorld, eraseDepth);
+    } else if (activeTool === 'shadow') {
+      shadowSmoothAtUV(obj, hit.uv, radiusWorld, eraseDepth);
+    }
+  } else if (activeTool === 'eraserMesh') {
+    const localHit = mesh.worldToLocal(hit.point.clone());
+    sculptAtLocal(mesh, localHit);
+  }
+}
+
+/* ============================================================
+   GIZMO INTERACTION (multi-object)
+============================================================ */
+function pickGizmoProxy(cx, cy) {
+  if (!gizmoGroup.visible || activeTool) return null;
+  const rect = dom.getBoundingClientRect();
+  pointer.x = ((cx - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((cy - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(gizmoProxies, false);
+  if (hits.length === 0) return null;
+  return hits[0].object;
+}
+
+let gizmoDrag = null;
+
+function beginGizmoDrag(proxy, cx, cy) {
+  controls.enabled = false;
+  const type = proxy.userData.type;
+  const isMid = type === 'mid';
+  const isMove = type === 'moveUp' || type === 'moveRight';
+
+  gizmoDragSnapshots = selection.map(o => ({
+    obj: o,
+    snap: takeSnapshot(o),
+    startPos: o.mesh.position.clone(),
+    startScale: o.mesh.scale.clone(),
+    startQuat: o.mesh.quaternion.clone(),
+    startMatrix: o.mesh.matrixWorld.clone()
+  }));
+
+  const drag = {
+    type, isMid, isMove,
+    startPointer: { x: cx, y: cy },
+    startGizmoWorldCenter: gizmoWorldCenter.clone(),
+    startGizmoScale: gizmoScale,
+    sign: proxy.userData.sign ? (Array.isArray(proxy.userData.sign) ? [...proxy.userData.sign] : proxy.userData.sign) : null,
+    axis: proxy.userData.axis || null
+  };
+
+  if (isMove) {
+    const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    drag.camRight = camRight.clone();
+    drag.camUp = camUp.clone();
+    drag.startRayHit = rayPlane(cx, cy, camera.getWorldDirection(new THREE.Vector3()).negate(), gizmoWorldCenter.clone());
+    const distToCam = camera.position.distanceTo(gizmoWorldCenter);
+    const vFov = camera.fov * Math.PI / 180;
+    const worldHeight = 2 * Math.tan(vFov / 2) * distToCam;
+    drag.unitsPerPixel = worldHeight / innerHeight;
+    gizmoDrag = drag; return;
+  }
+
+  if (isMid) {
+    const ax = drag.axis, s = drag.sign;
+    const localAxisVec = new THREE.Vector3(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, ax === 'z' ? 1 : 0);
+    drag.worldAxis = localAxisVec.clone().normalize();
+    drag.initialDistance = gizmoSize[ax];
+    drag.anchorWorld = gizmoWorldCenter.clone();
+
+    const p0 = gizmoWorldCenter.clone().project(camera);
+    const p1 = gizmoWorldCenter.clone().add(drag.worldAxis.clone().multiplyScalar(drag.initialDistance)).project(camera);
+    const sx = (p1.x - p0.x) * innerWidth / 2;
+    const sy = -(p1.y - p0.y) * innerHeight / 2;
+    const screenLength = Math.hypot(sx, sy);
+    drag.startScreen = { x: cx, y: cy };
+    drag.screenAxis = screenLength > 1e-4 ? { x: sx / screenLength, y: sy / screenLength } : null;
+    drag.pixelsPerWorld = screenLength / drag.initialDistance;
+  } else {
+    const camDir = camera.getWorldDirection(new THREE.Vector3()).negate();
+    drag.planeNormal = camDir.clone();
+    const draggedWorld = new THREE.Vector3(
+      drag.sign[0] * gizmoSize.x / 2,
+      drag.sign[1] * gizmoSize.y / 2,
+      drag.sign[2] * gizmoSize.z / 2
+    ).add(gizmoWorldCenter);
+    drag.draggedWorld = draggedWorld;
+    drag.anchorWorld = gizmoWorldCenter.clone();
+    drag.planePoint = draggedWorld.clone();
+    drag.startRayHit = rayPlane(cx, cy, drag.planeNormal, drag.planePoint);
+  }
+  gizmoDrag = drag;
+}
+
+function rayPlane(cx, cy, normal, point) {
+  const rect = dom.getBoundingClientRect();
+  const nx = ((cx - rect.left) / rect.width) * 2 - 1;
+  const ny = -((cy - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera({ x: nx, y: ny }, camera);
+  const ray = raycaster.ray;
+  const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point);
+  const denom = normal.dot(ray.direction);
+  if (Math.abs(denom) < 1e-6) return null;
+  const t = (plane.constant - normal.dot(ray.origin)) / denom;
+  return ray.origin.clone().add(ray.direction.clone().multiplyScalar(t));
+}
+
+function updateGizmoDrag(cx, cy) {
+  if (!gizmoDrag || !gizmoDragSnapshots) return;
+
+  if (gizmoDrag.isMove) {
+    const dx = cx - gizmoDrag.startPointer.x;
+    const dy = cy - gizmoDrag.startPointer.y;
+    const worldDx = dx * gizmoDrag.unitsPerPixel;
+    const worldDy = -dy * gizmoDrag.unitsPerPixel;
+    const worldDelta = new THREE.Vector3()
+      .addScaledVector(gizmoDrag.camRight, worldDx)
+      .addScaledVector(gizmoDrag.camUp, worldDy);
+    gizmoDragSnapshots.forEach(item => {
+      item.obj.mesh.position.copy(item.startPos).add(worldDelta);
+    });
+    updateGizmoFromSelection();
+    return;
+  }
+
+  if (gizmoDrag.isMid) {
+    const ax = gizmoDrag.axis, s = gizmoDrag.sign;
+    if (!gizmoDrag.screenAxis || !gizmoDrag.pixelsPerWorld) return;
+    const dx = cx - gizmoDrag.startScreen.x;
+    const dy = cy - gizmoDrag.startScreen.y;
+    const pixelDelta = dx * gizmoDrag.screenAxis.x + dy * gizmoDrag.screenAxis.y;
+    const worldDelta = pixelDelta / gizmoDrag.pixelsPerWorld;
+    const newDistSigned = gizmoDrag.initialDistance + worldDelta * s;
+    const ratio = newDistSigned / gizmoDrag.initialDistance;
+    const clamped = Math.max(0.1, Math.min(8, ratio));
+
+    const center = gizmoWorldCenter;
+    gizmoDragSnapshots.forEach(item => {
+      const offset = item.startPos.clone().sub(center);
+      const newPos = center.clone().add(offset.multiplyScalar(clamped));
+      item.obj.mesh.position.copy(newPos);
+      const newScale = item.startScale.clone();
+      newScale[ax] *= clamped;
+      item.obj.mesh.scale.copy(newScale);
+    });
+    updateGizmoFromSelection();
+    return;
+  }
+
+  if (!gizmoDrag.sign) return;
+  const nowHit = rayPlane(cx, cy, gizmoDrag.planeNormal, gizmoDrag.planePoint);
+  if (!nowHit || !gizmoDrag.startRayHit) return;
+  const delta = nowHit.clone().sub(gizmoDrag.startRayHit);
+  const newCornerWorld = gizmoDrag.draggedWorld.clone().add(delta);
+
+  const initSize = gizmoSize.clone();
+  const center = gizmoWorldCenter;
+
+  const ratios = new THREE.Vector3(1,1,1);
+  for (const ax of ['x','y','z']) {
+    const denom = initSize[ax] / 2;
+    const numer = (newCornerWorld[ax] - center[ax]) * gizmoDrag.sign[ax === 'x' ? 0 : ax === 'y' ? 1 : 2];
+    if (Math.abs(denom) > 1e-6) ratios[ax] = numer / denom;
+    ratios[ax] = Math.max(0.15, Math.min(5, ratios[ax]));
+  }
+
+  gizmoDragSnapshots.forEach(item => {
+    const offset = item.startPos.clone().sub(center);
+    const newPos = center.clone().add(new THREE.Vector3(
+      offset.x * ratios.x, offset.y * ratios.y, offset.z * ratios.z
+    ));
+    item.obj.mesh.position.copy(newPos);
+    item.obj.mesh.scale.copy(new THREE.Vector3(
+      item.startScale.x * ratios.x,
+      item.startScale.y * ratios.y,
+      item.startScale.z * ratios.z
+    ));
+  });
+  updateGizmoFromSelection();
+}
+
+/* ============================================================
+   POINTER INTERACTION
+============================================================ */
+const dom = renderer.domElement;
+
+function pointerNDC(e) {
+  const rect = dom.getBoundingClientRect();
+  const cx = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+  const cy = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+  pointer.x = ((cx - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((cy - rect.top) / rect.height) * 2 + 1;
+}
+
+function raycastObjects(e) {
+  pointerNDC(e);
+  raycaster.setFromCamera(pointer, camera);
+  const meshes = objects.map(o => o.mesh);
+  if (meshes.length === 0) return null;
+  const hits = raycaster.intersectObjects(meshes, false);
+  if (hits.length === 0) return null;
+  const hit = hits[0];
+  const obj = objects.find(o => o.mesh === hit.object);
+  return obj ? { hit, obj } : null;
+}
+
+function tryPaint(e) {
+  if (!currentObj || !activeTool) return;
+  pointerNDC(e);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(currentMesh, false);
+  if (hits.length > 0) paintAtHit(hits[0], currentObj);
+}
+
+function beginPull(e) {
+  if (!currentMesh) return;
+  pointerNDC(e);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(currentMesh, false);
+  if (hits.length === 0) return;
+  pullStartLocal = currentMesh.worldToLocal(hits[0].point.clone());
+  const cx = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+  const cy = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+  pullStartPointer = { x: cx, y: cy };
+  pullCameraRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  pullCameraUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const distToCam = camera.position.distanceTo(hits[0].point);
+  const vFov = camera.fov * Math.PI / 180;
+  const worldHeight = 2 * Math.tan(vFov / 2) * distToCam;
+  pullUnitsPerPixel = worldHeight / innerHeight;
+  pullActive = true;
+}
+
+function applyPull(e) {
+  if (!pullActive || !currentMesh || !pullStartLocal) return;
+  const cx = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+  const cy = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+  const dxPix = cx - pullStartPointer.x;
+  const dyPix = cy - pullStartPointer.y;
+  const worldDelta = new THREE.Vector3()
+    .addScaledVector(pullCameraRight, dxPix * pullUnitsPerPixel)
+    .addScaledVector(pullCameraUp, -dyPix * pullUnitsPerPixel);
+  const invQuat = currentMesh.quaternion.clone().invert();
+  const localDelta = worldDelta.clone().applyQuaternion(invQuat);
+  localDelta.x /= (currentMesh.scale.x || 1);
+  localDelta.y /= (currentMesh.scale.y || 1);
+  localDelta.z /= (currentMesh.scale.z || 1);
+  pullAtLocal(currentMesh, pullStartLocal, localDelta);
+}
+
+let downPos = null;
+
+function onDown(e) {
+  const cx = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+  const cy = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+
+  if (e.target.closest('#dockWrap, #dock, #menuToggle, #colorPop, #shapePop, #importModal, #ioWrap, #densityModal, #ioRow, #sliderPanel')) return;
+
+  if (!activeTool && gizmoGroup.visible) {
+    const proxy = pickGizmoProxy(cx, cy);
+    if (proxy) {
+      beginGizmoDrag(proxy, cx, cy);
+      return;
+    }
+  }
+
+  if (activeTool === 'pull') {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (!currentObj) {
+      const res = raycastObjects(e);
+      if (res) selectObject(res.obj, false);
+    }
+    if (!currentObj) return;
+    strokeSnapshot = takeSnapshot(currentObj);
+    beginPull(e);
+    return;
+  }
+
+  if (activeTool) {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (!currentObj) {
+      const res = raycastObjects(e);
+      if (res) selectObject(res.obj, false);
+    }
+    if (!currentObj) return;
+    strokeSnapshot = takeSnapshot(currentObj);
+    isDrawing = true;
+    tryPaint(e);
+    return;
+  }
+
+  downPos = { x: cx, y: cy, ctrl: e.ctrlKey || e.metaKey || e.shiftKey };
+}
+
+function onMove(e) {
+  const cx = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+  const cy = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+  if (gizmoDrag) { e.preventDefault?.(); updateGizmoDrag(cx, cy); return; }
+  if (activeTool === 'pull' && pullActive) { e.preventDefault?.(); applyPull(e); return; }
+  if (!isDrawing || !activeTool) return;
+  e.preventDefault?.();
+  tryPaint(e);
+}
+
+function onUp(e) {
+  const cx = e.clientX ?? e.touches?.[0]?.clientX ?? 0;
+  const cy = e.clientY ?? e.touches?.[0]?.clientY ?? 0;
+
+  if (gizmoDrag) {
+    gizmoDrag = null; controls.enabled = true;
+    if (gizmoDragSnapshots) {
+      gizmoDragSnapshots.forEach(item => pushSnapshot(item.obj, item.snap));
+      gizmoDragSnapshots = null;
+    }
+    return;
+  }
+  if (pullActive) {
+    pullActive = false; pullStartLocal = null; pullStartPointer = null;
+    if (strokeSnapshot) { pushSnapshot(currentObj, strokeSnapshot); strokeSnapshot = null; }
+    return;
+  }
+  if (isDrawing) {
+    isDrawing = false;
+    if (strokeSnapshot) { pushSnapshot(currentObj, strokeSnapshot); strokeSnapshot = null; }
+    return;
+  }
+
+  if (!activeTool && downPos) {
+    const moved = Math.hypot(cx - downPos.x, cy - downPos.y);
+    const ctrl = downPos.ctrl;
+    downPos = null;
+    if (moved < 6) {
+      const res = raycastObjects({ clientX: cx, clientY: cy });
+      if (res) {
+        const wasSelected = selection.includes(res.obj);
+
+        if (wasSelected) {
+          if (selection.length === 1) {
+            if (gizmoGroup.visible) hideGizmo();
+            else showGizmo();
+          } else {
+            toggleObjectSelection(res.obj);
+            if (selection.length === 0) hideGizmo();
+            else updateGizmoFromSelection();
+          }
+        } else {
+          if (ctrl || selection.length >= 1) {
+            selection.push(res.obj);
+            refreshCurrentFromSelection();
+            updateGizmoFromSelection();
+            gizmoGroup.visible = true;
+          } else {
+            selectObject(res.obj, true);
+          }
+        }
+      } else {
+        clearSelection();
+      }
+    }
+  }
+}
+
+dom.addEventListener('pointerdown', onDown);
+dom.addEventListener('pointermove', onMove);
+window.addEventListener('pointerup', onUp);
+window.addEventListener('pointercancel', onUp);
+dom.style.touchAction = 'none';
+
+/* ============================================================
+   DENSITY MODAL
+============================================================ */
+const densityModal = document.getElementById('densityModal');
+const densitySlider = document.getElementById('densitySlider');
+const densityVal = document.getElementById('densityVal');
+const densityEstimate = document.getElementById('densityEstimate');
+const btnDensityApply = document.getElementById('btnDensityApply');
+const btnDensityCancel = document.getElementById('btnDensityCancel');
+
+function estimateVertices(d, type) {
+  const segA = d, segB = Math.max(2, Math.round(d * 0.75)), segC = Math.max(2, Math.round(d * 0.55));
+  let approx = 0;
+  switch(type) {
+    case 'sphere': approx = segA * segB; break;
+    case 'box': approx = 6 * (segA+1) * (segA+1); break;
+    case 'cylinder': approx = 2 * segA * (segB+1) + 2 * segA; break;
+    case 'cone': approx = segA * (segB+1) + 2 * segA; break;
+    case 'torus': approx = segA * segB; break;
+    case 'tetra': approx = 4 * Math.pow(2, Math.round(d/8)) * 3; break;
+    case 'octa': approx = 8 * Math.pow(2, Math.round(d/8)) * 3; break;
+    case 'capsule': approx = 2 * segA * segB + 2 * segA; break;
+    case 'torusKnot': approx = segA * 2 * segC; break;
+    default: approx = segA * segB;
+  }
+  return Math.round(approx);
+}
+
+function openDensityModal() {
+  if (selection.length !== 1) return;
+  const obj = selection[0];
+  densitySlider.value = obj.density;
+  densityVal.textContent = obj.density;
+  densityEstimate.textContent = estimateVertices(obj.density, obj.shapeType);
+  densityModal.classList.add('active');
+}
+function closeDensityModal() { densityModal.classList.remove('active'); }
+
+densitySlider.addEventListener('input', () => {
+  const v = parseInt(densitySlider.value, 10);
+  densityVal.textContent = v;
+  if (selection.length === 1) densityEstimate.textContent = estimateVertices(v, selection[0].shapeType);
+});
+
+btnDensityApply.addEventListener('click', () => {
+  const v = parseInt(densitySlider.value, 10);
+  if (selection.length === 1) {
+    rebuildObjectWithDensity(selection[0], v);
+    meshDensity = v;
+    try { localStorage.setItem('meshDensity', String(v)); } catch(e) {}
+  }
+  closeDensityModal();
+});
+btnDensityCancel.addEventListener('click', closeDensityModal);
+densityModal.addEventListener('click', (e) => { if (e.target === densityModal) closeDensityModal(); });
+document.getElementById('ioDensity').addEventListener('click', openDensityModal);
+
+/* ============================================================
+   IMPORT MODAL
+============================================================ */
+const importModal = document.getElementById('importModal');
+const btnImportLoad = document.getElementById('btnImportLoad');
+const inputModel = document.getElementById('inputModel');
+const inputMTL = document.getElementById('inputMTL');
+const inputTexture = document.getElementById('inputTexture');
+
+function openImportModal() { importModal.classList.add('active'); btnImportLoad.disabled = true; }
+function closeImportModal() {
+  importModal.classList.remove('active');
+  inputModel.value = ''; inputMTL.value = ''; inputTexture.value = '';
+  inputModel.classList.remove('hasFile'); inputMTL.classList.remove('hasFile'); inputTexture.classList.remove('hasFile');
+  btnImportLoad.disabled = true;
+}
+document.getElementById('ioImport').addEventListener('click', openImportModal);
+document.getElementById('btnImportCancel').addEventListener('click', closeImportModal);
+importModal.addEventListener('click', (e) => { if (e.target === importModal) closeImportModal(); });
+
+inputModel.addEventListener('change', () => {
+  inputModel.classList.toggle('hasFile', !!inputModel.files.length);
+  btnImportLoad.disabled = !inputModel.files.length;
+});
+inputMTL.addEventListener('change', () => { inputMTL.classList.toggle('hasFile', !!inputMTL.files.length); });
+inputTexture.addEventListener('change', () => { inputTexture.classList.toggle('hasFile', !!inputTexture.files.length); });
+
+async function loadFileText(file) { return await file.text(); }
+
+function normalizeImportedGeometry(geo) {
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const size = new THREE.Vector3(); bb.getSize(size);
+  const center = new THREE.Vector3(); bb.getCenter(center);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  const scale = 2.2 / maxDim;
+  geo.translate(-center.x, -center.y, -center.z);
+  geo.scale(scale, scale, scale);
+  geo.translate(0, 1.25, 0);
+  return geo;
+}
+
+async function importFiles() {
+  const modelFile = inputModel.files[0];
+  if (!modelFile) return;
+  const ext = modelFile.name.split('.').pop().toLowerCase();
+  const modelText = await loadFileText(modelFile);
+
+  let mtlColors = null;
+  if (inputMTL.files[0]) {
+    const mtlText = await loadFileText(inputMTL.files[0]);
+    mtlColors = parseMTLColors(mtlText);
+  }
+
+  let texture = null;
+  if (inputTexture.files[0]) {
+    const texFile = inputTexture.files[0];
+    const url = URL.createObjectURL(texFile);
+    texture = await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => { const t = new THREE.Texture(img); t.needsUpdate = true; t.flipY = true; resolve(t); };
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+  }
+
+  try {
+    if (ext === 'obj') {
+      const groups = parseOBJManual(modelText);
+      if (groups.length === 0) { showStatus('No geometry found in OBJ', true); return; }
+      groups.forEach(grp => {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(grp.positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(grp.uvs, 2));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(grp.normals, 3));
+        normalizeImportedGeometry(geo);
+        geo.computeVertexNormals();
+        ensureUVs(geo);
+
+        const paintInfo = attachPaintTexture(geo);
+        let color = [0.8, 0.8, 0.8];
+        if (mtlColors && grp.material && mtlColors[grp.material] && mtlColors[grp.material].Kd) color = mtlColors[grp.material].Kd;
+        bakeGroupColorToCanvas(geo, color, paintInfo.canvas);
+        if (texture) bakeTextureToCanvas(geo, texture, paintInfo.canvas);
+        paintInfo.texture.needsUpdate = true;
+
+        const mat = makePaintMaterial(paintInfo.texture);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        const obj = registerObject(mesh, paintInfo, null, DEFAULT_NEW_DENSITY);
+        obj.shapeType = null;
+        updateObjCount();
+      });
+    } else if (ext === 'stl') {
+      const loader = new STLLoader();
+      const geo = loader.parse(modelText);
+      geo.computeVertexNormals();
+      normalizeImportedGeometry(geo);
+      ensureUVs(geo);
+
+      const paintInfo = attachPaintTexture(geo);
+      bakeGroupColorToCanvas(geo, [0.8, 0.8, 0.8], paintInfo.canvas);
+      if (texture) bakeTextureToCanvas(geo, texture, paintInfo.canvas);
+      paintInfo.texture.needsUpdate = true;
+
+      const mat = makePaintMaterial(paintInfo.texture);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      const obj = registerObject(mesh, paintInfo, null, DEFAULT_NEW_DENSITY);
+      obj.shapeType = null;
+      updateObjCount();
+    } else if (ext === 'ply') {
+      const loader = new PLYLoader();
+      const geo = loader.parse(modelText);
+      geo.computeVertexNormals();
+      normalizeImportedGeometry(geo);
+      ensureUVs(geo);
+
+      const paintInfo = attachPaintTexture(geo);
+      bakeGroupColorToCanvas(geo, [0.8, 0.8, 0.8], paintInfo.canvas);
+      if (texture) bakeTextureToCanvas(geo, texture, paintInfo.canvas);
+      paintInfo.texture.needsUpdate = true;
+
+      const mat = makePaintMaterial(paintInfo.texture);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      const obj = registerObject(mesh, paintInfo, null, DEFAULT_NEW_DENSITY);
+      obj.shapeType = null;
+      updateObjCount();
+    } else if (ext === 'gltf' || ext === 'glb') {
+      const loader = new GLTFLoader();
+      const url = URL.createObjectURL(modelFile);
+      const gltf = await loader.loadAsync(url);
+      URL.revokeObjectURL(url);
+      gltf.scene.traverse((child) => {
+        if (child.isMesh) {
+          const geo = child.geometry.clone();
+          normalizeImportedGeometry(geo);
+          geo.computeVertexNormals();
+          ensureUVs(geo);
+
+          const paintInfo = attachPaintTexture(geo);
+          bakeGroupColorToCanvas(geo, [0.8, 0.8, 0.8], paintInfo.canvas);
+          if (texture) bakeTextureToCanvas(geo, texture, paintInfo.canvas);
+          paintInfo.texture.needsUpdate = true;
+
+          const mat = makePaintMaterial(paintInfo.texture);
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.castShadow = true; mesh.receiveShadow = true;
+          const obj = registerObject(mesh, paintInfo, null, DEFAULT_NEW_DENSITY);
+          obj.shapeType = null;
+          updateObjCount();
+        }
+      });
+    } else {
+      showStatus('Unsupported file type: .' + ext, true);
+      return;
+    }
+    showStatus('Imported successfully');
+    closeImportModal();
+    scheduleAutoSave();
+  } catch (err) {
+    console.error(err);
+    showStatus('Import failed: ' + (err.message || 'unknown error'), true);
+  }
+}
+btnImportLoad.addEventListener('click', importFiles);
+
+/* ============================================================
+   EXPORT — قفل‌شده (نسخه نمایشی)
+   توابع exportOBJ / exportMTL / exportSTL دیگر وجود ندارند
+   و کلیک روی دکمه‌ها فقط پیام قفل را نشان می‌دهد.
+============================================================ */
+const EXPORT_LOCKED_MSG =
+  'Export is not available in this version. Please purchase the app to unlock export.';
+  
+function showExportLockedMessage() {
+  const status = document.getElementById('importStatus');
+  if (status) {
+    status.textContent = EXPORT_LOCKED_MSG;
+    status.classList.add('show');
+    status.classList.remove('error');
+    clearTimeout(status._lockTimer);
+    status._lockTimer = setTimeout(() => status.classList.remove('show'), 3500);
+  } else {
+    alert(EXPORT_LOCKED_MSG);
+  }
+}
+
+/* ============================================================
+   IO MENU
+============================================================ */
+const ioBtn = document.getElementById('ioBtn');
+const ioPop = document.getElementById('ioPop');
+function openIO() { ioPop.classList.add('open'); ioBtn.classList.add('open'); }
+function closeIO() { ioPop.classList.remove('open'); ioBtn.classList.remove('open'); }
+function toggleIO() { if (ioPop.classList.contains('open')) closeIO(); else openIO(); }
+
+ioBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleIO(); });
+
+/* دکمه‌های خروجی: هندلرهای قبلی حذف و فقط پیام قفل نمایش داده می‌شود */
+['ioExportOBJ', 'ioExportMTL', 'ioExportSTL'].forEach(id => {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  const fresh = btn.cloneNode(true);
+  btn.parentNode.replaceChild(fresh, btn);
+  fresh.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    showExportLockedMessage();
+    closeIO();
+  });
+});
+
+/* ============================================================
+   COLOR / SHAPE POP
+============================================================ */
+const colorBtn = document.getElementById('colorBtn');
+const colorPop = document.getElementById('colorPop');
+const shapeBtn = document.getElementById('btnShape');
+const shapePop = document.getElementById('shapePop');
+
+function closePops() {
+  colorPop.classList.remove('open');
+  shapePop.classList.remove('open');
+  closeIO();
+}
+
+colorBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const was = colorPop.classList.contains('open');
+  closePops();
+  if (!was) colorPop.classList.add('open');
+});
+
+shapeBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const was = shapePop.classList.contains('open');
+  closePops();
+  if (!was) shapePop.classList.add('open');
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#colorPop, #shapePop, #ioPop, #ioBtn, #ioWrap')) closePops();
+});
+
+/* ============================================================
+   COLOR WHEEL (4K-grade)
+============================================================ */
+const wheelCanvas = document.getElementById('wheel');
+const wheelCtx = wheelCanvas.getContext('2d');
+const wheelCursor = document.getElementById('wheelCursor');
+const lightSlider = document.getElementById('lightSlider');
+const colorHex = document.getElementById('colorHex');
+const WHEEL_SIZE = 720;
+
+let selectedHue = 0, selectedSat = 1, selectedLight = 0.55;
+
+function drawColorWheel() {
+  const img = wheelCtx.createImageData(WHEEL_SIZE, WHEEL_SIZE);
+  const data = img.data;
+  const cx = WHEEL_SIZE / 2, cy = WHEEL_SIZE / 2, radius = WHEEL_SIZE / 2;
+  for (let y = 0; y < WHEEL_SIZE; y++) {
+    for (let x = 0; x < WHEEL_SIZE; x++) {
+      const dx = x - cx, dy = y - cy;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      const idx = (y * WHEEL_SIZE + x) * 4;
+      if (dist > radius) { data[idx+3] = 0; continue; }
+      const angle = Math.atan2(dy, dx);
+      const hue = ((angle * 180 / Math.PI) + 360) % 360;
+      const color = hslToRgb(hue / 360, selectedSat, selectedLight);
+      data[idx]   = color[0] * 255;
+      data[idx+1] = color[1] * 255;
+      data[idx+2] = color[2] * 255;
+      data[idx+3] = 255;
+    }
+  }
+  wheelCtx.putImageData(img, 0, 0);
+}
+
+function hslToRgb(h, s, l) {
+  let r, g, b;
+  if (s === 0) { r = g = b = l; }
+  else {
+    const hue2rgb = (p, q, t) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1/6) return p + (q - p) * 6 * t;
+      if (t < 1/2) return q;
+      if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    r = hue2rgb(p, q, h + 1/3);
+    g = hue2rgb(p, q, h);
+    b = hue2rgb(p, q, h - 1/3);
+  }
+  return [r, g, b];
+}
+
+function updateColorFromWheel() {
+  const rgb = hslToRgb(selectedHue, selectedSat, selectedLight);
+  const hex = '#' + rgb.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  brushColor = hex;
+  colorHex.textContent = hex.toUpperCase();
+  colorBtn.style.setProperty('--picked', hex);
+  drawColorWheel();
+}
+
+let wheelDragging = false;
+function pickWheelColor(cx, cy) {
+  const rect = wheelCanvas.getBoundingClientRect();
+  const x = cx - rect.left, y = cy - rect.top;
+  const cxw = WHEEL_SIZE / 2, cyw = WHEEL_SIZE / 2;
+  const dx = (x / rect.width) * WHEEL_SIZE - cxw;
+  const dy = (y / rect.height) * WHEEL_SIZE - cyw;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const radius = WHEEL_SIZE / 2;
+  const clampedDist = Math.min(dist, radius);
+  const angle = Math.atan2(dy, dx);
+  selectedHue = ((angle * 180 / Math.PI) + 360) % 360 / 360;
+  selectedSat = clampedDist / radius;
+  updateColorFromWheel();
+  const cursorX = cxw + Math.cos(angle) * clampedDist;
+  const cursorY = cyw + Math.sin(angle) * clampedDist;
+  wheelCursor.style.left = (cursorX / WHEEL_SIZE * 100) + '%';
+  wheelCursor.style.top = (cursorY / WHEEL_SIZE * 100) + '%';
+}
+
+wheelCanvas.addEventListener('pointerdown', (e) => { wheelDragging = true; pickWheelColor(e.clientX, e.clientY); });
+window.addEventListener('pointermove', (e) => { if (wheelDragging) pickWheelColor(e.clientX, e.clientY); });
+window.addEventListener('pointerup', () => { wheelDragging = false; });
+lightSlider.addEventListener('input', () => {
+  selectedLight = parseInt(lightSlider.value, 10) / 100;
+  updateColorFromWheel();
+});
+
+/* ============================================================
+   SHAPE POP
+============================================================ */
+shapePop.addEventListener('click', (e) => {
+  const btn = e.target.closest('.shapeOpt');
+  if (!btn) return;
+  const shapeType = btn.dataset.shape;
+  shapePop.querySelectorAll('.shapeOpt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  buildShape(shapeType, meshDensity, true);
+  updateObjCount();
+  closePops();
+  scheduleAutoSave();
+});
+
+/* ============================================================
+   TOOL BUTTONS
+============================================================ */
+const toolButtons = {
+  brush: document.getElementById('btnBrush'),
+  eraserColor: document.getElementById('btnEraserColor'),
+  eraserMesh: document.getElementById('btnEraserMesh'),
+  pull: document.getElementById('btnPull'),
+  shadow: document.getElementById('btnShadow'),
+  xray: document.getElementById('btnXRay')
+};
+
+function setActiveTool(tool) {
+  activeTool = (activeTool === tool) ? null : tool;
+  Object.keys(toolButtons).forEach(k => {
+    const btn = toolButtons[k];
+    if (!btn) return;
+    const isActive = k === activeTool;
+    btn.classList.toggle('active', isActive);
+    const wrap = btn.closest('.tool-wrap');
+    if (wrap) wrap.classList.toggle('active', isActive);
+  });
+  applyMode();
+}
+
+toolButtons.brush.addEventListener('click', () => setActiveTool('brush'));
+toolButtons.eraserColor.addEventListener('click', () => setActiveTool('eraserColor'));
+toolButtons.eraserMesh.addEventListener('click', () => setActiveTool('eraserMesh'));
+toolButtons.pull.addEventListener('click', () => setActiveTool('pull'));
+toolButtons.shadow.addEventListener('click', () => setActiveTool('shadow'));
+toolButtons.xray.addEventListener('click', () => { setXRay(!xrayEnabled); });
+
+/* ============================================================
+   SLIDER VALUES
+============================================================ */
+const brushSizeSlider = document.getElementById('brushSize');
+const eraseDepthSlider = document.getElementById('eraseDepth');
+
+brushSizeSlider.addEventListener('input', () => { brushSize = parseFloat(brushSizeSlider.value); scheduleAutoSave(); });
+eraseDepthSlider.addEventListener('input', () => { eraseDepth = parseFloat(eraseDepthSlider.value); scheduleAutoSave(); });
+
+matMetalSlider.addEventListener('input', () => {
+  brushMetalness = parseFloat(matMetalSlider.value);
+  if (currentObj) {
+    currentObj.matMetalness = brushMetalness;
+    if (currentObj.mesh.material) {
+      currentObj.mesh.material.metalness = brushMetalness;
+      currentObj.mesh.material.needsUpdate = true;
+    }
+  }
+  scheduleAutoSave();
+});
+
+matRoughSlider.addEventListener('input', () => {
+  brushRoughness = parseFloat(matRoughSlider.value);
+  if (currentObj) {
+    currentObj.matRoughness = brushRoughness;
+    if (currentObj.mesh.material) {
+      currentObj.mesh.material.roughness = brushRoughness;
+      currentObj.mesh.material.needsUpdate = true;
+    }
+  }
+  scheduleAutoSave();
+});
+
+[brushSizeSlider, eraseDepthSlider, matMetalSlider, matRoughSlider].forEach(slider => {
+  slider.addEventListener('pointerdown', (e) => e.stopPropagation(), { passive: true });
+  slider.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+  slider.addEventListener('pointermove', (e) => e.stopPropagation(), { passive: false });
+  slider.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: false });
+});
+
+/* ============================================================
+   STATUS TOAST
+============================================================ */
+const statusEl = document.getElementById('importStatus');
+let statusTimer = null;
+function showStatus(msg, isError = false) {
+  statusEl.textContent = msg;
+  statusEl.classList.toggle('error', isError);
+  statusEl.classList.add('show');
+  if (statusTimer) clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { statusEl.classList.remove('show'); }, 2500);
+}
+
+/* ============================================================
+   AUTO-SAVE
+============================================================ */
+const LS_KEY = 'studio3d_scene_v2';
+let saveTimer = null;
+function scheduleAutoSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; doAutoSave(); }, 600);
+}
+
+function serializeObject(obj) {
+  const mesh = obj.mesh;
+  const geo = mesh.geometry;
+  const posAttr = geo.attributes.position;
+  const uvAttr = geo.attributes.uv;
+  const data = {
+    id: obj.id,
+    shapeType: obj.shapeType,
+    density: obj.density,
+    matMetalness: obj.matMetalness,
+    matRoughness: obj.matRoughness,
+    position: [mesh.position.x, mesh.position.y, mesh.position.z],
+    scale: [mesh.scale.x, mesh.scale.y, mesh.scale.z],
+    quaternion: [mesh.quaternion.x, mesh.quaternion.y, mesh.quaternion.z, mesh.quaternion.w],
+    positions: posAttr ? Array.from(posAttr.array) : [],
+    uvs: uvAttr ? Array.from(uvAttr.array) : null,
+    textureDataUrl: null
+  };
+  if (obj.paint && obj.paint.canvas) {
+    try { data.textureDataUrl = obj.paint.canvas.toDataURL('image/png'); } catch (e) {}
+  }
+  return data;
+}
+
+function doAutoSave() {
+  try {
+    const payload = {
+      version: 2,
+      objects: objects.map(serializeObject),
+      brushColor, brushSize, eraseDepth, brushMetalness, brushRoughness,
+      meshDensity, nextObjId
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(payload));
+  } catch (e) { /* quota */ }
+}
+
+function restoreSceneFromLocalStorage() {
+  let raw = null;
+  try { raw = localStorage.getItem(LS_KEY); } catch (e) { return false; }
+  if (!raw) return false;
+  let payload = null;
+  try { payload = JSON.parse(raw); } catch (e) { return false; }
+  if (!payload || !Array.isArray(payload.objects) || payload.objects.length === 0) return false;
+
+  if (typeof payload.brushColor === 'string') {
+    brushColor = payload.brushColor;
+    colorHex.textContent = brushColor.toUpperCase();
+    colorBtn.style.setProperty('--picked', brushColor);
+  }
+  if (typeof payload.brushSize === 'number') { brushSize = payload.brushSize; brushSizeSlider.value = brushSize; }
+  if (typeof payload.eraseDepth === 'number') { eraseDepth = payload.eraseDepth; eraseDepthSlider.value = eraseDepth; }
+  if (typeof payload.brushMetalness === 'number') { brushMetalness = payload.brushMetalness; matMetalSlider.value = brushMetalness; }
+  if (typeof payload.brushRoughness === 'number') { brushRoughness = payload.brushRoughness; matRoughSlider.value = brushRoughness; }
+  if (typeof payload.meshDensity === 'number') meshDensity = payload.meshDensity;
+  if (typeof payload.nextObjId === 'number') nextObjId = payload.nextObjId;
+
+  let restored = 0;
+
+  payload.objects.forEach(sdata => {
+    if (!sdata) return;
+    try {
+      let obj = null;
+      if (sdata.shapeType) {
+        obj = buildShape(sdata.shapeType, sdata.density || DEFAULT_NEW_DENSITY, false, true);
+      } else {
+        if (!sdata.positions || sdata.positions.length === 0) return;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(sdata.positions, 3));
+        if (sdata.uvs && sdata.uvs.length === (sdata.positions.length / 3) * 2) {
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(sdata.uvs, 2));
+        }
+        geo.computeVertexNormals();
+        ensureUVs(geo);
+        const paintInfo = attachPaintTexture(geo);
+        const mat = makePaintMaterial(paintInfo.texture, sdata.matMetalness ?? 0.10, sdata.matRoughness ?? 0.45);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = true; mesh.receiveShadow = true;
+        obj = registerObject(mesh, paintInfo, null, sdata.density || DEFAULT_NEW_DENSITY);
+        obj.shapeType = null;
+      }
+      if (!obj) return;
+
+      if (Array.isArray(sdata.position)) obj.mesh.position.fromArray(sdata.position);
+      if (Array.isArray(sdata.scale)) obj.mesh.scale.fromArray(sdata.scale);
+      if (Array.isArray(sdata.quaternion)) obj.mesh.quaternion.fromArray(sdata.quaternion);
+
+      if (typeof sdata.matMetalness === 'number') {
+        obj.matMetalness = sdata.matMetalness;
+        if (obj.mesh.material) { obj.mesh.material.metalness = sdata.matMetalness; obj.mesh.material.needsUpdate = true; }
+      }
+      if (typeof sdata.matRoughness === 'number') {
+        obj.matRoughness = sdata.matRoughness;
+        if (obj.mesh.material) { obj.mesh.material.roughness = sdata.matRoughness; obj.mesh.material.needsUpdate = true; }
+      }
+
+      if (sdata.textureDataUrl && obj.paint && obj.paint.ctx) {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            obj.paint.ctx.drawImage(img, 0, 0, TEX_SIZE, TEX_SIZE);
+            obj.paint.texture.needsUpdate = true;
+          } catch (e) {}
+        };
+        img.src = sdata.textureDataUrl;
+      }
+
+      restored++;
+    } catch (e) { console.warn('restore object failed', e); }
+  });
+
+  updateObjCount();
+  updateDensityButton();
+  updateHistoryButtons();
+  if (restored > 0) selectObject(objects[objects.length - 1], false);
+  return restored > 0;
+}
+
+window.addEventListener('pagehide', () => { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; } doAutoSave(); });
+window.addEventListener('beforeunload', () => { doAutoSave(); });
+
+/* ============================================================
+   INITIAL SHAPE + LOOP
+============================================================ */
+const restoredOk = restoreSceneFromLocalStorage();
+if (!restoredOk) {
+  buildShape('sphere', INITIAL_SPHERE_DENSITY, false);
+  updateObjCount();
+  updateDensityButton();
+  syncMatSliders();
+}
+
+function animate() {
+  controls.update();
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+
+</body>
+</html>
